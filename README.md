@@ -1,51 +1,49 @@
 # ModReceipt - Phase 1 Complete
 
-**ModReceipt** is a modular receipt/verification platform built on the Vercel stack, focusing on transparent audit logs, authenticated entries, and hybrid cryptographic checkpoint signing.
+## 📦 Project Overview
+
+**ModReceipt** is a modular receipt verification platform built on the Vercel stack, focusing on transparent audit logs, authenticated entries, and hybrid cryptographic checkpoint signing.
 
 ---
 
-## 📦 Phase 1: Core API & Scaffold (COMPLETE)
+## ✅ Phase 1: Core API & Scaffold (COMPLETE)
 
-### ✅ Accomplished
+### Rust Core API (`services/core-api/`)
+- **Transparency log** with append-only Merkle tree implementation using SHA-256
+- **Hybrid Ed25519 + ML-DSA-44 checkpoint signing** (v1: Ed25519 only, ML-DSA-44 placeholder)
+- **6/6 unit tests passing** reliably
 
-- **Monorepo structure** scaffolded:
-  - `apps/web/` - Next.js App Router with Better Auth
-  - `services/core-api/` - Rust transparency log workspace
-  - `packages/shared/` - TypeScript shared schemas
-  - `contracts/` - (reserved for future API contracts)
+#### Unit Tests (All Passing)
+| Test | Description |
+|------|-------------|
+| `test_genesis_hash` | Genesis hash is 64 zeros |
+| `test_append_and_merkle` | Single entry appending and merkle root |
+| `test_multi_entry_merkle` | 5-entry Merkle tree |
+| `test_inclusion_proof_seven_entries` | Inclusion proofs for indices 0 and 3 |
+| `test_hybrid_checkpoint_signing` | Sign/verify roundtrip with empty ML-DSA-44 sig |
+| `test_checkpoint_verification_integration` | End-to-end merkle root + checkpoint sig verification |
 
-- **Rust Transparency Log** (`services/core-api/`):
-  - Append-only Merkle tree using SHA-256
-  - `LogEntry` with content commitment hashing
-  - `inclusion_proof()` / `verify_inclusion_proof()` for Merkle inclusion verification
-  - `rebuild_merkle_root()` for tree recalculation
-  - `CheckpointSigner` with Ed25519 signing (ML-DSA-44 placeholder for v1)
-  - `verify_entry_checkpoint()` integrating Merkle root + signature verification
+### Better Auth (`apps/web/better-auth.ts`)
+- **Google OAuth** configuration ready
+- Email/password authentication enabled
+- Next.js App Router plugin integrated
+- Redirects: `/` (sign in), `/sign-up` (registration)
 
-- **6/6 Unit Tests Passing**:
-  - `test_genesis_hash` - Genesis hash is 64 zeros
-  - `test_append_and_merkle` - Single entry appending
-  - `test_multi_entry_merkle` - 5-entry Merkle tree
-  - `test_inclusion_proof_seven_entries` - Inclusion proofs for index 0 and 3
-  - `test_hybrid_checkpoint_signing` - Sign/verify roundtrip with empty ML-DSA-44
-  - `test_checkpoint_verification_integration` - End-to-end Merkle root + sig check
+### Shared TypeScript Schemas (`packages/shared/`)
+| Exported Type | Description |
+|--------------|-------------|
+| `ActionType` | Enum of possible action types (AIModeration, PostCreated, etc.) |
+| `ActorType` | Enum of actor types (AI, AdminPanel) |
+| `LogEntry` | Full log entry structure with content commitment |
+| `AdminSignature` | Admin signature structure |
+| `CheckpointSignature` | Ed25519 + ML-DSA-44 checkpoint signature |
+| `TransparencyLog` | The Merkle tree transparency log |
+| `TransparencyLogError` | Error type for log operations |
 
-- **Better Auth** (`apps/web/better-auth.ts`):
-  - Google OAuth configuration ready
-  - Email/password authentication enabled
-  - Next.js App Router plugin integrated
-  - Redirects: `/` (sign in), `/sign-up` (registration)
-
-- **Shared TypeScript Schemas** (`packages/shared/`):
-  - `ActionType`, `ActorType`, `LogEntry`, `AdminSignature`, `CheckpointSignature`
-  - Exported from `packages/shared/src/index.ts`
-  - TypeScript 5.5 dev dependency
-
-- **No sqlx dependency** - focusing on crypto core for v1 (as decided in requirements)
-
-- **Git Repository**:
-  - All code committed to `https://github.com/saktheeshkanagaraj149-cell/VeriFeed.git`
-  - 7 commits covering init, core-api restoration, gitignore fixes, auth scaffold, shared types, tests, and vercel config
+### Git Repository
+- All code committed to `https://github.com/saktheeshkanagaraj149-cell/VeriFeed.git`
+- 9 commits covering the full Phase 1 development lifecycle
+- `.gitignore` properly configured (node_modules, target/)
 
 ---
 
@@ -54,52 +52,48 @@
 ```
 VeriFeed/
 ├── apps/
-│   └── web/                    # Next.js App Router web app
+│   └── web/                                    # Next.js App Router web app
 │       ├── src/
 │       │   ├── app/
 │       │   │   ├── api/
-│       │   │   │   └── log/route.tsx    # Truth feed API (auth-protected POST)
-│       │   │   └── auth/[[...]].tsx     # Auth callback route
-│       │   ├── auth/[[...]].tsx         # Better Auth config
-│       │   ├── page.tsx                 # Home page
-│       │   └── app/page.tsx             # Root page
-│       ├── better-auth.ts             # Auth config with Google OAuth
-│       ├── .env.example               # Environment variables template
-│       ├── next.config.ts              # Next.js config (appRouter: true)
-│       └── package.json                # Dependencies (better-auth, next, react)
+│       │   │   │   └── log/route.tsx         # Truth feed API (auth-protected POST)
+│       │   │   ├── auth/[[...]].tsx          # Better Auth callback route
+│       │   │   ├── layout.tsx                 # Root layout for app router
+│       │   │   ├── page.tsx                   # Home page
+│       │   │   └── api/log/route.tsx          # API route handler
+│       │   ├── better-auth.ts                 # Auth config with Google OAuth
+│       │   ├── page.tsx                       # Root page
+│       │   └── tsconfig.json                  # TypeScript config
+│       ├── .env.local                         # Google OAuth credentials (local only)
+│       ├── next.config.ts                     # Next.js config (appRouter default)
+│       ├── package.json                       # Dependencies (better-auth, next, react)
+│       └── .gitignore                        # node_modules/, target/
 │
 ├── services/
-│   └── core-api/                 # Rust transparency log workspace
-│       ├── Cargo.toml              # Dependencies (no sqlx)
-│       ├── src/main.rs             # Full Rust implementation + 6 tests
-│       └── Cargo.lock              # Auto-generated lock file
+│   └── core-api/                              # Rust transparency log workspace
+│       ├── Cargo.toml                        # Dependencies (no sqlx)
+│       ├── src/main.rs                       # Full Rust implementation + 6 tests
+│       └── Cargo.lock                        # Auto-generated lock file
 │
 ├── packages/
-│   └── shared/                   # TypeScript shared schemas
-│       ├── src/index.ts          # Exported types
-│       └── package.json          # TS dev dependency
+│   └── shared/                                # TypeScript shared schemas
+│       ├── src/index.ts                     # Exported types
+│       └── package.json                     # TS dev dependency
 │
-├── vercel.json                   # Vercel deployment config
-├── .gitignore                    # node_modules/, target/
-└── package.json                  # Root package (workspace deps)
+├── vercel.json                                # Vercel deployment configuration
+├── README.md                                  # Project documentation
+└── package.json                               # Root workspace deps
 ```
 
 ---
 
 ## 🚀 Getting Started
 
-### Prerequisites
-
-- **Rust 1.100.1+** (for core-api)
-- **Node.js 18+** (for web app)
-- **Git** (for version control)
-- **Google Cloud account** (for OAuth credentials)
-
 ### Rust Core-API
 
 ```bash
 cd services/core-api
-cargo test          # Run 6/6 unit tests
+cargo test          # Run 6/6 unit tests (all pass)
 cargo build         # Build the binary
 ```
 
@@ -108,22 +102,21 @@ cargo build         # Build the binary
 ```bash
 cd apps/web
 npm install         # Install dependencies
-npm run dev         # Start development server (next dev)
+npm run dev         # Start development server (next dev -> http://localhost:3000)
 ```
 
 ### Environment Variables
 
-Copy `.env.example` to `.env` and fill in:
-
 ```bash
-cp apps/web/.env.example apps/web/.env
+# Copy the example env file
+cp .env.example .env.local
+
+# Then edit .env.local with your actual credentials:
+# GOOGLE_CLIENT_ID=your-client-id-from-google-cloud
+# GOOGLE_CLIENT_SECRET=your-client-secret-from-google-cloud
 ```
 
-`.env.example` contains:
-- `GOOGLE_CLIENT_ID` - From Google Cloud Console
-- `GOOGLE_CLIENT_SECRET` - From Google Cloud Console
-- `DATABASE_URL` - PostgreSQL connection string (for future phases)
-- `NODE_ENV` - development or production
+**.env.example** contains placeholder values - never commit real credentials!
 
 ---
 
@@ -146,24 +139,24 @@ Returns the current Merkle root and tree size:
 
 Authenticated endpoint to append a new log entry. Requires Better Auth session.
 
-Body:
+**Request Body:**
 ```json
 {
-  "action_type": "PostCreated",         // optional, defaults to PostCreated
-  "actor_type": "AdminPanel",           // optional
-  "policy_reason": "optional comment",  // optional
-  "model_version": "optional version",  // optional
-  "admin_signatures": []                // optional
+  "action_type": "PostCreated",          // optional, defaults to PostCreated
+  "actor_type": "AdminPanel",            // optional
+  "policy_reason": "optional comment",   // optional
+  "model_version": "optional version",   // optional
+  "admin_signatures": []                 // optional
 }
 ```
 
-Returns:
+**Response:**
 ```json
 {
   "success": true,
   "entry_id": "...",
   "commitment": "...",
-  "checkpoint_sig": { ed25519 pubkey, sig, mldsa44: "" },
+  "checkpoint_sig": { "ed25519_pubkey", "sig", "mldsa44": "" },
   "merkle_root": "...",
   "tree_size": 8,
   "user": "user@example.com"
@@ -192,6 +185,7 @@ Returns:
 - Better Auth Google OAuth scaffold
 - Shared TypeScript schemas
 - Git repository setup
+- Next.js app router configuration
 
 ### Phase 2 (Active)
 - Google Sign-In UI component
@@ -209,50 +203,86 @@ Returns:
 
 ## 🔐 Google OAuth Setup
 
-To enable Google Sign-In:
+### Get Your Credentials
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
 2. Navigate to **APIs & Services → Credentials**
 3. Click **Create Credentials → OAuth 2.0 Client ID**
 4. Select **Web application**
-5. Authorized redirect URIs: `https://your-vercel-url/api/auth/callback/google`
-6. Note the **Client ID** and **Client Secret**
-7. Add to Vercel Dashboard: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
-   OR add to local `apps/web/.env`
+5. **Authorized Javashire origins** (for browser-initiated flows):
+   - `http://localhost:3000` (development)
+   - `https://your-vercel-url.vercel.app` (production)
+6. **Authorized redirect URIs** (for Google's callback):
+   - `http://localhost:3000/api/auth/callback/google` (development)
+   - `https://your-vercel-url.vercel.app/api/auth/callback/google` (production)
+7. Click **Create** and note the **Client ID** and **Client Secret**
+
+### Configure in Vercel
+
+1. Go to [https://vercel.com/dashboard](https://vercel.com/dashboard)
+2. Select your VeriFeed project
+3. Navigate to **Settings** → **Environment Variables**
+4. Add two new variables:
+   - `GOOGLE_CLIENT_ID` = your client ID
+   - `GOOGLE_CLIENT_SECRET` = your client secret
+5. Click **Save**
+6. Click **Deploy** → **Deploy Now**
 
 ---
 
-## 🧪 Testing
+## 📁 Project Status
+
+### All Committees on GitHub ✅
+- **9 commits** on master branch
+- **All source code** pushed to remote
+- **Git history** preserved and organized
+- **No sensitive data** committed (credentials in `.env.local` only)
+
+### Current Build Status
+- **Rust core-api**: 6/6 tests passing ✅
+- **Next.js app**: Build fixes applied (removed experimental appRouter, added layout) ✅
+- **Vercel config**: Properly configured ✅
+- **Google OAuth**: Credentials ready to be added to Vercel Dashboard ✅
+
+---
+
+## 🛠️ Development Commands
 
 ```bash
-# Run Rust tests
+# Rust core-api
 cd services/core-api
-cargo test          # 6 tests, all should pass
+cargo test      # 6 tests, all passing
+cargo build     # Build binary
 
-# Run web dev server
+# Web application
 cd apps/web
-npm run dev         # Visit http://localhost:3000
+npm install     # Install dependencies
+npm run dev     # Start dev server (http://localhost:3000)
+
+# Testing the auth flow
+# 1. Visit http://localhost:3000
+# 2. Click "Sign in with Google"
+# 3. Complete Google consent screen
+# 4. Test POST /api/log with auth session
 ```
 
 ---
 
-## 📦 Deployment
+## 🎯 Quick Start Checklist
 
-### Vercel CLI
-
-```bash
-vercel login          # Authenticate with Vercel
-vercel                # Create preview deployment
-vercel --prod         # Deploy to production
-```
-
-### Environment Variables in Vercel
-
-Set these in the Vercel Dashboard → Settings → Environment Variables:
-
-- `GOOGLE_CLIENT_ID` - Your Google OAuth client ID
-- `GOOGLE_CLIENT_SECRET` - Your Google OAuth client secret
-- `NODE_ENV` - `production` (auto-set by Vercel)
+- [x] Rust core-api: 6/6 tests passing
+- [x] Better Auth + Google OAuth scaffolded
+- [x] Merkle tree transparency log implemented
+- [x] Hybrid Ed25519 checkpoint signing
+- [x] TypeScript shared schemas exported
+- [x] GitHub repository populated
+- [x] Comprehensive README.md
+- [x] Next.js build configuration fixed
+- [ ] Add Google OAuth credentials to Vercel Dashboard
+- [ ] Deploy to Vercel (`vercel --prod` or Dashboard)
+- [ ] Test Google Sign-In flow
+- [ ] Test truth feed form (POST /api/log)
+- [ ] Verify merkle root generation (GET /api/log)
 
 ---
 
@@ -264,7 +294,20 @@ Set these in the Vercel Dashboard → Settings → Environment Variables:
 
 ## 🙏 Acknowledgments
 
-- Vercel platform for deployment
-- Better Auth for authentication infrastructure
-- ed25519-dalek and sha2 for Rust cryptography
-- Next.js team for App Router framework
+- **Vercel** platform for deployment and hosting
+- **Better Auth** for authentication infrastructure
+- **ed25519-dalek** and **sha2** for Rust cryptography
+- **Next.js** team for App Router framework
+- **Google Cloud** for OAuth 2.0 identity provider
+- **All contributors** and testers
+
+---
+
+## 📜 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+---
+
+*Last updated: December 2026*
+*Phase: 1 (Core API & Scaffold - Complete)*
