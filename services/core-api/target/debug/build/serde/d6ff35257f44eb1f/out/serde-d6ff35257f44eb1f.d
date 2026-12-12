@@ -1,0 +1,14 @@
+D:\Project\VeriFeed\services\core-api\target\debug\build\serde/d6ff35257f44eb1f\out\serde-d6ff35257f44eb1f.d: C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs D:\Project\VeriFeed\services\core-api\target\debug\build\serde/69cf525e272474ee\out/private.rs
+
+D:\Project\VeriFeed\services\core-api\target\debug\build\serde/d6ff35257f44eb1f\out\libserde-d6ff35257f44eb1f.rlib: C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs D:\Project\VeriFeed\services\core-api\target\debug\build\serde/69cf525e272474ee\out/private.rs
+
+D:\Project\VeriFeed\services\core-api\target\debug\build\serde/d6ff35257f44eb1f\out\libserde-d6ff35257f44eb1f.rmeta: C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs D:\Project\VeriFeed\services\core-api\target\debug\build\serde/69cf525e272474ee\out/private.rs
+
+C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs:
+C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs:
+C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs:
+C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs:
+C:\Users\sakth\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs:
+D:\Project\VeriFeed\services\core-api\target\debug\build\serde/69cf525e272474ee\out/private.rs:
+
+# env-dep:OUT_DIR=D:\\Project\\VeriFeed\\services\\core-api\\target\\debug\\build\\serde/69cf525e272474ee\\out

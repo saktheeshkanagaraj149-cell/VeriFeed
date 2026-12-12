@@ -1,0 +1,95 @@
+    Blocking waiting for file lock on build directory
+warning: unused import: `DateTime`
+ --> src\main.rs:3:19
+  |
+3 | use chrono::{Utc, DateTime};
+  |                   ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: use of deprecated function `base64::encode`: Use Engine::encode
+ --> src\main.rs:5:14
+  |
+5 | use base64::{encode, decode};
+  |              ^^^^^^
+  |
+  = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `base64::decode`: Use Engine::decode
+ --> src\main.rs:5:22
+  |
+5 | use base64::{encode, decode};
+  |                      ^^^^^^
+
+warning: use of deprecated function `base64::encode`: Use Engine::encode
+   --> src\main.rs:277:23
+    |
+277 |         let sig_b64 = encode(sig_bytes);
+    |                       ^^^^^^
+
+warning: use of deprecated function `base64::encode`: Use Engine::encode
+   --> src\main.rs:278:22
+    |
+278 |         let pk_b64 = encode(pk_bytes);
+    |                      ^^^^^^
+
+warning: use of deprecated function `base64::decode`: Use Engine::decode
+   --> src\main.rs:288:30
+    |
+288 |         let pk_bytes = match decode(&sig.ed25519_public_key) {
+    |                              ^^^^^^
+
+warning: use of deprecated function `base64::decode`: Use Engine::decode
+   --> src\main.rs:297:31
+    |
+297 |         let sig_bytes = match decode(&sig.ed25519_sig) {
+    |                               ^^^^^^
+
+warning: variable does not need to be mutable
+   --> src\main.rs:178:13
+    |
+178 |         let mut nodes: Vec<String> = self
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `entry_index`
+   --> src\main.rs:324:5
+    |
+324 |     entry_index: usize,
+    |     ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_entry_index`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `core-api` (bin "core-api" test) generated 9 warnings (run `cargo fix --bin "core-api" -p core-api --tests` to apply 3 suggestions)
+warning: unused dependency `axum`
+ --> Cargo.toml:7:1
+  |
+7 | axum = "0.7"
+  | ^^^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `axum`
+warning: unused dependency `uuid`
+  --> Cargo.toml:16:1
+   |
+16 | uuid = { version = "1.0", features = ["v4", "serde"] }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `uuid`
+warning: `core-api` (manifest) generated 2 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.00s
+     Running unittests src\main.rs (target\debug\build\core-api/8726d1f8ff90a9f7\out\core_api-8726d1f8ff90a9f7.exe)
+
+running 6 tests
+test tests::test_genesis_hash ... ok
+test tests::test_append_and_merkle ... ok
+test tests::test_multi_entry_merkle ... ok
+test tests::test_inclusion_proof_seven_entries ... ok
+test tests::test_checkpoint_verification_integration ... ok
+test tests::test_hybrid_checkpoint_signing ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
