@@ -1,14 +1,9 @@
 {
   "builds": [
-    { "src": "apps/web/next.config.ts", "function": "api/*" }
+    { "src": "apps/web/next.config.ts", "assets": ["static"] }
   ],
   "routes": [
     { "src": "/api/(.*)", "dest": "apps/web/src/app/api/$1.ts" },
     { "src": "/((?!_next|_vercel|api).*)", "dest": "apps/web/next.config.ts" }
-  ],
-  "env": {
-    "GOOGLE_CLIENT_ID": process.env.GOOGLE_CLIENT_ID,
-    "GOOGLE_CLIENT_SECRET": process.env.GOOGLE_CLIENT_SECRET,
-    "NODE_ENV": "production"
-  }
+  ]
 }
