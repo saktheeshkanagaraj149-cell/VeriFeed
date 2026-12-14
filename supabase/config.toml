@@ -1,0 +1,43 @@
+# Supabase Configuration for ModReceipt
+# This file configures the Supabase CLI and project settings
+
+[general]
+# Project ref (UUID) - found in Supabase dashboard URL
+project_id = "gfiqydwedxfadaxitokx"
+
+# Whether to enable the Data API (REST over PostgREST)
+default_to = "rest"
+
+# Schema location
+schema_paths = ["supabase/schemas"]
+
+# Database connection
+db_url = "postgresql://postgres:mahe@612#123456789@db.gfiqydwedxfadaxitokx.supabase.co:5432/postgres"
+
+[plugins]
+# Enable pgvector for semantic search (Phase 4)
+pgvector = true
+
+# Realtime channels
+realtime = true
+
+# Edge Functions
+functions = true
+
+# Storage
+storage = true
+
+[api]
+# Anonymous key for client-side (public) use
+anon_key = "sb_publishable_CI_8AfbYVZYjXjcMSrg-qw_ZoMAjSN8"
+
+# Service role key for server-side (keep secret!)
+# service_role_key = "your-service-role-key-here"
+
+[auth]
+# Site URL for OAuth callbacks
+site_url = "https://veri-feed.vercel.app"
+
+# Google OAuth configuration (if using Supabase Auth)
+google_client_id = "394585990550-ao6d2vlrd54qo93pub5ubksr31qrmgap.apps.googleusercontent.com"
+google_client_secret = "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"
