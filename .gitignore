@@ -1,3 +1,11 @@
 node_modules/
+.next/
+dist/
 /target
+target/
 .vercel
+.env
+.env*.local
+!.env.example
+*.tsbuildinfo
+next-env.d.ts

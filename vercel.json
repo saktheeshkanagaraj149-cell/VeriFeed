@@ -1,9 +1,7 @@
 {
-  "builds": [
-    { "src": "apps/web/next.config.ts", "assets": ["static"] }
-  ],
-  "routes": [
-    { "src": "/api/(.*)", "dest": "apps/web/src/app/api/$1.ts" },
-    { "src": "/((?!_next|_vercel|api).*)", "dest": "apps/web/next.config.ts" }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "npm --prefix apps/web install",
+  "buildCommand": "npm --prefix apps/web run build",
+  "outputDirectory": "apps/web/.next"
 }

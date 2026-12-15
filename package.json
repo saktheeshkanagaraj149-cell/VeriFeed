@@ -1,4 +1,16 @@
 {
+  "name": "verifeed",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/web run build",
+    "start": "npm --prefix apps/web run start",
+    "typecheck": "npm --prefix apps/web run typecheck"
+  },
   "dependencies": {
     "better-auth": "^1.7.30"
   }

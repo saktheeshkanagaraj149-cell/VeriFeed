@@ -1,12 +1,18 @@
-export { ActionType } from "../services/core-api/src/main.rs";
-export { ActorType } from "../services/core-api/src/main.rs";
-export { LogEntry } from "../services/core-api/src/main.rs";
-export { AdminSignature } from "../services/core-api/src/main.rs";
-export { CheckpointSignature } from "../services/core-api/src/main.rs";
-export { TransparencyLog } from "../services/core-api/src/main.rs";
-export { TransparencyLogError } from "../services/core-api/src/main.rs";
-export { CheckpointSigner } from "../services/core-api/src/main.rs";
-export { verify_entry_checkpoint } from "../services/core-api/src/main.rs";
-export { verify_checkpoint_sig } from "../services/core-api/src/main.rs";
-export { inclusion_proof, verify_inclusion_proof } from "../services/core-api/src/main.rs";
-export { genesis_hash, compute_content_commitment } from "../services/core-api/src/main.rs";
+export {
+  ActionType,
+  ActorType,
+  CheckpointSigner,
+  TransparencyLog,
+  TransparencyLogError,
+  compute_content_commitment,
+  genesis_hash,
+  verify_checkpoint_sig,
+  verify_entry_checkpoint,
+} from "./core-api";
+
+export type {
+  AdminSignature,
+  CheckpointSignature,
+  LogEntry,
+  TransparencyLogErrorCode,
+} from "./core-api";

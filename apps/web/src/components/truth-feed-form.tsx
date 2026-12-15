@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 export interface LogEntryFormData {
@@ -9,20 +10,43 @@ export interface LogEntryFormData {
   model_version?: string;
 }
 
-export function TruthFeedForm({ onSubmit }: { onSubmit: (data: LogEntryFormData) => void }) {
+interface LogSubmitResponse {
+  success: boolean;
+  entry_id?: string;
+  commitment?: string;
+  merkle_root?: string;
+  tree_size?: number;
+  user?: string;
+  checkpoint_sig?: {
+    ed25519_public_key: string;
+    ed25519_sig: string;
+    mldsa44_sig: string;
+  };
+  error?: string;
+}
+
+export function TruthFeedForm({
+  onSubmit,
+}: {
+  onSubmit?: (data: LogEntryFormData, response?: LogSubmitResponse) => void;
+}) {
   const [formData, setFormData] = useState<LogEntryFormData>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<LogSubmitResponse | null>(null);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setResult(null);
 
     try {
       const response = await fetch("/api/log", {
@@ -34,16 +58,17 @@ export function TruthFeedForm({ onSubmit }: { onSubmit: (data: LogEntryFormData)
         body: JSON.stringify(formData),
       });
 
-      const data = await response.json();
+      const data: LogSubmitResponse = await response.json();
 
       if (!response.ok) {
         throw new Error(data.error || "Failed to create log entry");
       }
 
-      onSubmit?.(formData);
+      setResult(data);
+      onSubmit?.(formData, data);
       setFormData({});
-    } catch (err: any) {
-      setError(err.message || "An error occurred");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An error occurred");
     } finally {
       setLoading(false);
     }
@@ -54,22 +79,62 @@ export function TruthFeedForm({ onSubmit }: { onSubmit: (data: LogEntryFormData)
       <h2>Truth Feed - Add Entry</h2>
 
       {error && (
-        <div style={{ background: "#fee2e2", color: "#991b1b", padding: "10px", borderRadius: "4px", marginBottom: "15px" }}>
+        <div
+          style={{
+            background: "#fee2e2",
+            color: "#991b1b",
+            padding: "10px",
+            borderRadius: "4px",
+            marginBottom: "15px",
+          }}
+        >
           {error}
         </div>
       )}
 
+      {result && (
+        <div
+          style={{
+            background: "#d1fae5",
+            color: "#065f46",
+            padding: "12px",
+            borderRadius: "4px",
+            marginBottom: "15px",
+            fontSize: "13px",
+            wordBreak: "break-all",
+          }}
+        >
+          <div><strong>Entry recorded!</strong></div>
+          <div>Entry ID: {result.entry_id}</div>
+          <div>Tree Size: {result.tree_size}</div>
+          <div>Merkle Root: {result.merkle_root}</div>
+        </div>
+      )}
+
       {loading && (
-        <div style={{ background: "#e2e8f0", color: "#333", padding: "10px", borderRadius: "4px", marginBottom: "15px" }}>
+        <div
+          style={{
+            background: "#e2e8f0",
+            color: "#333",
+            padding: "10px",
+            borderRadius: "4px",
+            marginBottom: "15px",
+          }}
+        >
           Creating entry...
         </div>
       )}
 
       <form onSubmit={handleSubmit}>
         <div style={{ marginBottom: "15px" }}>
-          <label htmlFor="action_type" style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}>
+          <label
+            htmlFor="action_type"
+            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
+          >
             Action Type
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>e.g., PostCreated</span>
+            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
+              e.g., PostCreated
+            </span>
           </label>
           <input
             id="action_type"
@@ -89,9 +154,14 @@ export function TruthFeedForm({ onSubmit }: { onSubmit: (data: LogEntryFormData)
         </div>
 
         <div style={{ marginBottom: "15px" }}>
-          <label htmlFor="actor_type" style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}>
+          <label
+            htmlFor="actor_type"
+            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
+          >
             Actor Type
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>(e.g., AdminPanel, AI)</span>
+            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
+              (e.g., AdminPanel, AI)
+            </span>
           </label>
           <input
             id="actor_type"
@@ -111,9 +181,14 @@ export function TruthFeedForm({ onSubmit }: { onSubmit: (data: LogEntryFormData)
         </div>
 
         <div style={{ marginBottom: "15px" }}>
-          <label htmlFor="policy_reason" style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}>
+          <label
+            htmlFor="policy_reason"
+            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
+          >
             Policy Reason
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>(optional)</span>
+            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
+              (optional)
+            </span>
           </label>
           <textarea
             id="policy_reason"
@@ -130,13 +205,18 @@ export function TruthFeedForm({ onSubmit }: { onSubmit: (data: LogEntryFormData)
               fontSize: "14px",
               resize: "vertical",
             }}
-          /></label>
+          />
         </div>
 
         <div style={{ marginBottom: "15px" }}>
-          <label htmlFor="model_version" style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}>
+          <label
+            htmlFor="model_version"
+            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
+          >
             Model Version
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>(optional)</span>
+            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
+              (optional)
+            </span>
           </label>
           <input
             id="model_version"
@@ -175,7 +255,7 @@ export function TruthFeedForm({ onSubmit }: { onSubmit: (data: LogEntryFormData)
       </form>
 
       <p style={{ marginTop: "20px", fontSize: "12px", color: "#666" }}>
-        <Link href="/api/log">← View current Merkle root</Link>
+        <Link href="/api/log">View current Merkle root (JSON)</Link>
       </p>
     </div>
   );
