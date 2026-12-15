@@ -1,45 +1,45 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import {
-  ActionType,
-  ActorType,
-  CheckpointSigner,
-  type LogEntry,
-  TransparencyLog,
-} from "@verifeed/core-api";
+import { appendLogEntry, getLogSnapshot } from "@/lib/log-store";
 
-const globalForLog = globalThis as unknown as {
-  __verifeedLog?: TransparencyLog;
-  __verifeedSigner?: CheckpointSigner;
-};
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const action_type = searchParams.get("action_type");
+    const actor_type = searchParams.get("actor_type");
+    const q = searchParams.get("q");
+    const limitParam = searchParams.get("limit");
+    const limit = limitParam ? Number(limitParam) : undefined;
 
-function getLog(): TransparencyLog {
-  if (!globalForLog.__verifeedLog) {
-    globalForLog.__verifeedLog = new TransparencyLog();
+    const snapshot = await getLogSnapshot({
+      action_type,
+      actor_type,
+      q,
+      limit: Number.isFinite(limit) ? limit : undefined,
+    });
+
+    return NextResponse.json({
+      success: true,
+      persistence: snapshot.persistence,
+      tree_size: snapshot.tree_size,
+      merkle_root: snapshot.merkle_root,
+      public_key: snapshot.public_key,
+      entry_count: snapshot.tree_size,
+      total_matching: snapshot.total_matching,
+      records: snapshot.records,
+      entries: snapshot.entries,
+    });
+  } catch (error) {
+    console.error("Error reading log:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to load log",
+      },
+      { status: 500 }
+    );
   }
-  return globalForLog.__verifeedLog;
-}
-
-function getSigner(): CheckpointSigner {
-  if (!globalForLog.__verifeedSigner) {
-    globalForLog.__verifeedSigner = new CheckpointSigner();
-  }
-  return globalForLog.__verifeedSigner;
-}
-
-export async function GET() {
-  const log = getLog();
-  const root = log.merkle_root();
-  const size = log.tree_size();
-
-  return NextResponse.json({
-    success: true,
-    tree_size: size,
-    merkle_root: root,
-    entry_count: size,
-    entries: log.get_entries(),
-  });
 }
 
 export async function POST(request: Request) {
@@ -50,41 +50,35 @@ export async function POST(request: Request) {
 
     if (!session?.user) {
       return NextResponse.json(
-        { success: false, error: "Unauthenticated" },
+        { success: false, error: "Unauthenticated. Please sign in first." },
         { status: 401 }
       );
     }
 
     const body = await request.json();
-    const log = getLog();
-    const signer = getSigner();
-
-    const entry: LogEntry = {
-      entry_id: body.entry_id || crypto.randomUUID(),
-      timestamp: new Date().toISOString(),
-      action_type: body.action_type || ActionType.PostCreated,
-      content_commitment: "",
-      policy_reason: body.policy_reason ?? null,
-      actor_type: body.actor_type || ActorType.AdminPanel,
-      model_version: body.model_version ?? null,
-      admin_signatures: Array.isArray(body.admin_signatures)
-        ? body.admin_signatures
-        : [],
-      prev_hash: typeof body.prev_hash === "string" ? body.prev_hash : "",
-    };
-
-    const commitment = log.append(entry);
-    const merkleRoot = log.merkle_root();
-    const sig = signer.sign_checkpoint(merkleRoot);
+    const { record, persistence } = await appendLogEntry(
+      {
+        entry_id: body.entry_id,
+        action_type: body.action_type,
+        actor_type: body.actor_type,
+        policy_reason: body.policy_reason,
+        model_version: body.model_version,
+        admin_signatures: body.admin_signatures,
+      },
+      session.user.email || session.user.name || null
+    );
 
     return NextResponse.json({
       success: true,
-      entry_id: entry.entry_id,
-      commitment,
-      checkpoint_sig: sig,
-      merkle_root: merkleRoot,
-      tree_size: log.tree_size(),
+      persistence,
+      entry_id: record.entry.entry_id,
+      merkle_index: record.merkle_index,
+      commitment: record.entry.content_commitment,
+      checkpoint_sig: record.checkpoint_sig,
+      merkle_root: record.merkle_root,
+      tree_size: record.tree_size,
       user: session.user.email,
+      entry: record.entry,
     });
   } catch (error) {
     console.error("Error creating log entry:", error);

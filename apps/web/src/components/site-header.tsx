@@ -27,9 +27,10 @@ export function SiteHeader() {
 
         <nav className="nav-links" aria-label="Main navigation">
           <Link href="/">Overview</Link>
-          <Link href="/#roadmap">Next Phases</Link>
           <Link href="/log">Truth Feed</Link>
-          <Link href="/api/log">Merkle API</Link>
+          <Link href="/verify">Verify</Link>
+          <Link href="/pricing">Pricing &amp; Sales</Link>
+          <Link href="/integrations">API &amp; DSA</Link>
         </nav>
 
         <div className="header-actions">
