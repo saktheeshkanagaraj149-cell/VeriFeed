@@ -1,8 +1,10 @@
 import "./globals.css";
+import { SiteHeader } from "@/components/site-header";
 
 export const metadata = {
-  title: "VeriFeed - ModReceipt Platform",
-  description: "Transparent audit log with Merkle tree and checkpoint signing",
+  title: "VeriFeed — ModReceipt Platform",
+  description:
+    "Tamper-evident AI & moderation transparency log with Merkle proofs and hybrid Ed25519 + ML-DSA-44 checkpoint signing.",
 };
 
 export default function RootLayout({
@@ -12,7 +14,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <SiteHeader />
+        {children}
+        <footer className="site-footer">
+          VeriFeed · ModReceipt Platform · Merkle Transparency Log &amp; Hybrid
+          Post-Quantum Checkpoints (Ed25519 + ML-DSA-44)
+        </footer>
+      </body>
     </html>
   );
 }

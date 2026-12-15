@@ -75,91 +75,46 @@ export function TruthFeedForm({
   };
 
   return (
-    <div style={{ maxWidth: "600px", margin: "0 auto", padding: "20px" }}>
-      <h2>Truth Feed - Add Entry</h2>
-
-      {error && (
-        <div
-          style={{
-            background: "#fee2e2",
-            color: "#991b1b",
-            padding: "10px",
-            borderRadius: "4px",
-            marginBottom: "15px",
-          }}
-        >
-          {error}
-        </div>
-      )}
+    <div>
+      {error && <div className="alert-error">{error}</div>}
 
       {result && (
         <div
-          style={{
-            background: "#d1fae5",
-            color: "#065f46",
-            padding: "12px",
-            borderRadius: "4px",
-            marginBottom: "15px",
-            fontSize: "13px",
-            wordBreak: "break-all",
-          }}
+          className="alert-success"
+          style={{ wordBreak: "break-all", fontSize: "0.84rem" }}
         >
-          <div><strong>Entry recorded!</strong></div>
+          <div>
+            <strong>Entry recorded &amp; signed!</strong>
+          </div>
           <div>Entry ID: {result.entry_id}</div>
           <div>Tree Size: {result.tree_size}</div>
           <div>Merkle Root: {result.merkle_root}</div>
         </div>
       )}
 
-      {loading && (
-        <div
-          style={{
-            background: "#e2e8f0",
-            color: "#333",
-            padding: "10px",
-            borderRadius: "4px",
-            marginBottom: "15px",
-          }}
-        >
-          Creating entry...
-        </div>
-      )}
-
       <form onSubmit={handleSubmit}>
-        <div style={{ marginBottom: "15px" }}>
-          <label
-            htmlFor="action_type"
-            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
-          >
-            Action Type
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
-              e.g., PostCreated
+        <div className="form-group">
+          <label htmlFor="action_type" className="form-label">
+            Action Type{" "}
+            <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
+              (e.g., PostCreated, AIModeration, AdminRemovePost)
             </span>
           </label>
           <input
             id="action_type"
             name="action_type"
             type="text"
+            className="form-input"
             value={formData.action_type || ""}
             onChange={handleChange}
             placeholder="PostCreated"
-            style={{
-              width: "100%",
-              padding: "8px",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              fontSize: "14px",
-            }}
           />
         </div>
 
-        <div style={{ marginBottom: "15px" }}>
-          <label
-            htmlFor="actor_type"
-            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
-          >
-            Actor Type
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
+        <div className="form-group">
+          <label htmlFor="actor_type" className="form-label">
+            Actor Type{" "}
+            <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
               (e.g., AdminPanel, AI)
             </span>
           </label>
@@ -167,26 +122,17 @@ export function TruthFeedForm({
             id="actor_type"
             name="actor_type"
             type="text"
+            className="form-input"
             value={formData.actor_type || ""}
             onChange={handleChange}
             placeholder="AdminPanel"
-            style={{
-              width: "100%",
-              padding: "8px",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              fontSize: "14px",
-            }}
           />
         </div>
 
-        <div style={{ marginBottom: "15px" }}>
-          <label
-            htmlFor="policy_reason"
-            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
-          >
-            Policy Reason
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
+        <div className="form-group">
+          <label htmlFor="policy_reason" className="form-label">
+            Policy Reason{" "}
+            <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
               (optional)
             </span>
           </label>
@@ -194,27 +140,18 @@ export function TruthFeedForm({
             id="policy_reason"
             name="policy_reason"
             rows={3}
+            className="form-input"
             value={formData.policy_reason || ""}
             onChange={handleChange}
             placeholder="Optional policy reason or comment"
-            style={{
-              width: "100%",
-              padding: "8px",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              fontSize: "14px",
-              resize: "vertical",
-            }}
+            style={{ resize: "vertical" }}
           />
         </div>
 
-        <div style={{ marginBottom: "15px" }}>
-          <label
-            htmlFor="model_version"
-            style={{ display: "block", marginBottom: "5px", fontWeight: "500" }}
-          >
-            Model Version
-            <span style={{ color: "#666", fontSize: "12px", marginLeft: "10px" }}>
+        <div className="form-group">
+          <label htmlFor="model_version" className="form-label">
+            Model Version{" "}
+            <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
               (optional)
             </span>
           </label>
@@ -222,40 +159,33 @@ export function TruthFeedForm({
             id="model_version"
             name="model_version"
             type="text"
+            className="form-input"
             value={formData.model_version || ""}
             onChange={handleChange}
             placeholder="Optional version"
-            style={{
-              width: "100%",
-              padding: "8px",
-              border: "1px solid #ccc",
-              borderRadius: "4px",
-              fontSize: "14px",
-            }}
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          style={{
-            padding: "10px 20px",
-            background: "#10b981",
-            color: "white",
-            border: "none",
-            borderRadius: "4px",
-            cursor: loading ? "not-allowed" : "pointer",
-            fontSize: "14px",
-            fontFamily: "Arial, sans-serif",
-            width: "100%",
-          }}
+          className="btn btn-primary btn-full"
         >
-          {loading ? "Creating Entry..." : "Add to Transparency Log"}
+          {loading ? "Signing & Recording Entry..." : "Add to Transparency Log"}
         </button>
       </form>
 
-      <p style={{ marginTop: "20px", fontSize: "12px", color: "#666" }}>
-        <Link href="/api/log">View current Merkle root (JSON)</Link>
+      <p
+        style={{
+          marginTop: 14,
+          marginBottom: 0,
+          fontSize: "0.84rem",
+          color: "var(--text-muted)",
+        }}
+      >
+        <Link href="/api/log" style={{ color: "#a5b4fc" }}>
+          View current Merkle root (JSON) →
+        </Link>
       </p>
     </div>
   );
