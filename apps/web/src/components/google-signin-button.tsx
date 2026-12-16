@@ -23,11 +23,18 @@ export function GoogleSignInButton({
         callbackURL,
       });
       if (res?.error) {
-        setError(res.error.message || "Google sign-in failed");
+        setError(
+          res.error.message ||
+            "Google sign-in didn't go through. Please try again."
+        );
         setLoading(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Google sign-in failed");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Google sign-in didn't go through. Please try again."
+      );
       setLoading(false);
     }
   };
@@ -35,7 +42,7 @@ export function GoogleSignInButton({
   if (isPending) {
     return (
       <button type="button" className="btn btn-google" disabled>
-        Checking account...
+        Checking session...
       </button>
     );
   }
@@ -43,7 +50,10 @@ export function GoogleSignInButton({
   if (session?.user) {
     return (
       <div className="alert-success" style={{ marginBottom: 0 }}>
-        Signed in as <strong>{session.user.email || session.user.name}</strong>
+        Signed in as{" "}
+        <strong style={{ overflowWrap: "anywhere" }}>
+          {session.user.email || session.user.name}
+        </strong>
       </div>
     );
   }
@@ -77,7 +87,11 @@ export function GoogleSignInButton({
         <span>{loading ? "Redirecting to Google..." : label}</span>
       </button>
       {error && (
-        <div className="alert-error" style={{ marginTop: 10, marginBottom: 0 }}>
+        <div
+          className="alert-error"
+          role="alert"
+          style={{ marginTop: 12, marginBottom: 0 }}
+        >
           {error}
         </div>
       )}

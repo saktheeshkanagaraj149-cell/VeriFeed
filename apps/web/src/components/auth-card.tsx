@@ -6,6 +6,8 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { GoogleSignInButton } from "@/components/google-signin-button";
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function AuthCard({
   mode,
 }: {
@@ -27,13 +29,19 @@ export function AuthCard({
     setError(null);
     setSuccess(null);
 
-    if (!email.trim() || !password) {
-      setError("Please enter both your email and password.");
+    const trimmedEmail = email.trim();
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError("That email doesn't look right. Mind checking it?");
+      return;
+    }
+
+    if (!password) {
+      setError("Enter your password to continue.");
       return;
     }
 
     if (isSignUp && password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setError("Use at least 8 characters so your account stays secure.");
       return;
     }
 
@@ -41,68 +49,85 @@ export function AuthCard({
     try {
       if (isSignUp) {
         const res = await authClient.signUp.email({
-          email: email.trim(),
+          email: trimmedEmail,
           password,
-          name: name.trim() || email.trim().split("@")[0],
+          name: name.trim() || trimmedEmail.split("@")[0],
           callbackURL: "/log",
         });
         if (res?.error) {
-          setError(res.error.message || "Could not create account.");
+          setError(
+            res.error.message ||
+              "We couldn't create that account. That email may already be registered."
+          );
           setLoading(false);
           return;
         }
-        setSuccess("Account created! Redirecting to Truth Feed...");
+        setSuccess("Account created. Opening the Truth Feed...");
       } else {
         const res = await authClient.signIn.email({
-          email: email.trim(),
+          email: trimmedEmail,
           password,
           callbackURL: "/log",
         });
         if (res?.error) {
-          setError(res.error.message || "Invalid email or password.");
+          setError(
+            res.error.message ||
+              "Those details didn't match an account. Check your email or password."
+          );
           setLoading(false);
           return;
         }
-        setSuccess("Signed in! Redirecting to Truth Feed...");
+        setSuccess("Signed in. Opening the Truth Feed...");
       }
       router.push("/log");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong during sign-in. Please try again."
+      );
       setLoading(false);
     }
   };
 
   return (
-    <div className="card auth-card">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span className="pill pill-accent">ModReceipt Auth</span>
-        <Link href="/" style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
+    <div className="auth-surface">
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 16,
+        }}
+      >
+        <span className="pill pill-brand">VeriFeed Auth</span>
+        <Link href="/" className="text-link">
           Back home
         </Link>
       </div>
 
-      <h1 style={{ margin: "14px 0 4px", fontSize: "1.6rem", letterSpacing: "-0.02em" }}>
-        {isSignUp ? "Create your VeriFeed account" : "Welcome back"}
+      <h1 style={{ fontSize: "1.5rem", letterSpacing: "-0.02em", marginBottom: 4 }}>
+        {isSignUp ? "Create your account" : "Sign in to VeriFeed"}
       </h1>
-      <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.92rem" }}>
+      <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.875rem" }}>
         {isSignUp
-          ? "Start signing and auditing moderation entries in the Merkle log."
-          : "Sign in to submit verified entries and inspect checkpoint proofs."}
+          ? "Start signing and exporting moderation receipts."
+          : "Sign in to record decisions in the Truth Feed."}
       </p>
 
-      <div className="auth-tabs" role="tablist">
+      <div className="segmented" role="tablist">
         <Link
           href="/auth/sign-in"
-          className={`auth-tab ${!isSignUp ? "active" : ""}`}
+          className={`segmented-item ${!isSignUp ? "active" : ""}`}
         >
-          Sign In
+          Sign in
         </Link>
         <Link
           href="/auth/sign-up"
-          className={`auth-tab ${isSignUp ? "active" : ""}`}
+          className={`segmented-item ${isSignUp ? "active" : ""}`}
         >
-          Create Account
+          Create account
         </Link>
       </div>
 
@@ -113,20 +138,28 @@ export function AuthCard({
 
       <div className="divider">or with email</div>
 
-      {error && <div className="alert-error">{error}</div>}
-      {success && <div className="alert-success">{success}</div>}
+      {error && (
+        <div className="alert-error" role="alert">
+          {error}
+        </div>
+      )}
+      {success && (
+        <div className="alert-success" role="status">
+          {success}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} noValidate>
         {isSignUp && (
           <div className="form-group">
             <label htmlFor="auth-name" className="form-label">
-              Full Name
+              Full name <span className="form-hint">(optional)</span>
             </label>
             <input
               id="auth-name"
               type="text"
               className="form-input"
-              placeholder="Saktheesh K"
+              placeholder="Dr. Venkatasubramanian Krishnamurthy"
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
@@ -136,7 +169,7 @@ export function AuthCard({
 
         <div className="form-group">
           <label htmlFor="auth-email" className="form-label">
-            Email Address
+            Email address
           </label>
           <input
             id="auth-email"
@@ -159,16 +192,19 @@ export function AuthCard({
               id="auth-password"
               type={showPassword ? "text" : "password"}
               className="form-input"
-              placeholder={isSignUp ? "Minimum 8 characters" : "Enter your password"}
+              placeholder={
+                isSignUp ? "At least 8 characters" : "Enter your password"
+              }
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={isSignUp ? "new-password" : "current-password"}
-              style={{ paddingRight: 60 }}
+              style={{ paddingRight: 64 }}
               required
             />
             <button
               type="button"
               className="toggle-pass"
+              aria-label={showPassword ? "Hide password" : "Show password"}
               onClick={() => setShowPassword((prev) => !prev)}
             >
               {showPassword ? "Hide" : "Show"}
@@ -180,15 +216,14 @@ export function AuthCard({
           type="submit"
           disabled={loading}
           className="btn btn-primary btn-full"
-          style={{ marginTop: 6 }}
         >
           {loading
             ? isSignUp
               ? "Creating account..."
               : "Signing in..."
             : isSignUp
-            ? "Create Account"
-            : "Sign In"}
+            ? "Create account"
+            : "Sign in"}
         </button>
       </form>
     </div>

@@ -1,60 +1,60 @@
 import Link from "next/link";
 
-const NEXT_PHASES = [
+const SAMPLE_RECEIPT = [
+  { key: "entry_id", value: "9d4c2a18-7b30-4f8b-9c2a-81e4f0a3c190" },
+  {
+    key: "reviewer",
+    value: "Dr. Venkatasubramanian Krishnamurthy-Subramanian",
+  },
+  { key: "action_type", value: "AIModeration · verifeed-guard-v2.4" },
+  { key: "recorded_at", value: "2026-12-15T14:22:08Z" },
+  {
+    key: "merkle_root",
+    value: "8f3c1e7b09d4a26c5e1b8a440f92d3e71b2a09c44d8f20e17a33b6c9d104e21a",
+  },
+  { key: "checkpoint_sig", value: "Ed25519 verified · ML-DSA-44 slot ready" },
+];
+
+const MILESTONES = [
   {
     phase: "Phase 1",
     status: "Live",
     active: true,
-    title: "Smooth UI, Full Auth & Vercel Pipeline",
-    items: [
-      "Unified dark design system, responsive header, and interactive Truth Feed",
-      "Email/Password login & Create Account UI alongside Google OAuth (Better Auth)",
-      "Fixed Vercel monorepo build config for automatic GitHub production deploys",
-    ],
+    title: "Truth Feed, Google OAuth & Email Auth",
+    notes:
+      "Better Auth session handling, warm-minimal ledger UI, and automated Vercel builds from apps/web.",
   },
   {
     phase: "Phase 2",
     status: "Live",
     active: true,
-    title: "Persistent Merkle Ledger & Deterministic Keys",
-    items: [
-      "Supabase PostgreSQL storage (modreceipt_entries & sales_leads) with graceful fallback",
-      "Deterministic Ed25519 checkpoint signing across serverless instances",
-      "Live Truth Feed filtering by ActionType, ActorType, and full-text search",
-    ],
+    title: "Deterministic Checkpoints & Feed Filtering",
+    notes:
+      "SHA-256 content commitments, Ed25519 checkpoint signing, and live filtering by action, actor, or keyword.",
   },
   {
     phase: "Phase 3",
     status: "Live",
     active: true,
-    title: "Public Receipt Verifier & Inclusion Proofs",
-    items: [
-      "GET /api/log/proof/[entry_id] and POST /api/verify cryptographic audit endpoints",
-      "Public /verify page verifying SHA-256 commitments, Merkle paths, and Ed25519 sigs",
-      "Downloadable ModReceipt JSON bundles for user appeals and external audits",
-    ],
+    title: "Public Inclusion Proof Verifier",
+    notes:
+      "Anyone can audit an entry UUID or exported ModReceipt JSON bundle on /verify without logging in.",
   },
   {
     phase: "Phase 4",
-    status: "Live + Pilot",
+    status: "Live",
     active: true,
-    title: "Sales Packaging, ROI & Integration Hub",
-    items: [
-      "Commercial /pricing page with ROI estimator and live pilot lead capture",
-      "Developer /integrations hub for Hive, Sightengine, OpenAI, and C2PA webhooks",
-      "One-click EU DSA Art. 17 & 24a Statement-of-Reasons export (/api/export/dsa)",
-    ],
+    title: "EU DSA Exports & Pilot Onboarding",
+    notes:
+      "One-click Art. 17 & 24a Statement-of-Reasons JSON bundles on /api/export/dsa and pilot sizing on /pricing.",
   },
   {
     phase: "Phase 5",
-    status: "Enterprise Next",
+    status: "Next",
     active: false,
-    title: "HSM/KMS ML-DSA-44 & Witness Network",
-    items: [
-      "Hardware KMS signing with full post-quantum ML-DSA-44 (NIST FIPS 204) envelopes",
-      "Independent C2SP third-party witness cosigning to prevent split-view logs",
-      "Multi-tenant RBAC workspaces, SSO, SOC2 audit exports, and metered billing",
-    ],
+    title: "HSM Key Management & Witness Cosigning",
+    notes:
+      "Hardware-backed NIST FIPS 204 ML-DSA-44 envelopes and independent C2SP witness checkpoints.",
   },
 ];
 
@@ -63,103 +63,83 @@ export default function HomePage() {
     <main className="page-shell">
       <section className="hero">
         <div>
-          <span className="pill pill-accent">
-            <span className="dot-live" />
-            <span>ModReceipt Platform · User &amp; Enterprise Ready</span>
-          </span>
+          <div className="hero-eyebrow">
+            <span className="hero-eyebrow-dot" aria-hidden="true" />
+            <span>ModReceipt Transparency Ledger</span>
+          </div>
 
-          <h1>
-            <span className="gradient-text">
-              Verifiable Receipts for Every AI &amp; Moderation Decision
-            </span>
-          </h1>
+          <h1>Every moderation call leaves a receipt anyone can verify.</h1>
 
-          <p className="hero-sub">
-            VeriFeed turns opaque content moderation, fact-checks, and AI safety
-            actions into tamper-evident receipts backed by an append-only Merkle
-            tree, public inclusion proofs, and EU DSA compliance exports.
+          <p className="hero-lead">
+            VeriFeed records AI safety flags, human takedowns, and fact-check
+            corrections into an append-only SHA-256 Merkle log signed with
+            Ed25519 checkpoints.
           </p>
 
-          <div className="hero-cta">
+          <div className="hero-actions">
             <Link href="/log" className="btn btn-primary">
-              Launch Truth Feed
+              Record a decision
             </Link>
-            <Link href="/verify" className="btn btn-secondary">
-              Verify a Receipt
-            </Link>
-            <Link href="/pricing" className="btn btn-secondary">
-              Pricing &amp; Sales Pilot
+            <Link href="/verify" className="text-link">
+              Verify an existing receipt →
             </Link>
           </div>
         </div>
 
-        <div className="card">
+        <aside className="hero-breakout" aria-label="Sample signed ModReceipt">
           <div
             style={{
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              marginBottom: 14,
+              gap: 12,
+              marginBottom: 16,
             }}
           >
-            <strong style={{ fontSize: "0.95rem" }}>Live ModReceipt Flow</strong>
-            <span className="pill pill-accent">Cryptographically Verifiable</span>
+            <strong style={{ fontSize: "1rem" }}>Signed Receipt Specimen</strong>
+            <span className="pill pill-brand">Tree #42 · Verified</span>
           </div>
 
-          <div className="receipt-box">
-            <div className="receipt-row">
-              <span className="receipt-key">action_type</span>
-              <span className="receipt-val">AIModeration</span>
-            </div>
-            <div className="receipt-row">
-              <span className="receipt-key">actor_type</span>
-              <span className="receipt-val">AI · verifeed-guard-v2.4</span>
-            </div>
-            <div className="receipt-row">
-              <span className="receipt-key">ledger_storage</span>
-              <span className="receipt-val">Supabase PostgreSQL + Merkle</span>
-            </div>
-            <div className="receipt-row">
-              <span className="receipt-key">proof_endpoint</span>
-              <span className="receipt-val">/api/log/proof/[entry_id]</span>
-            </div>
-            <div className="receipt-row">
-              <span className="receipt-key">compliance_export</span>
-              <span className="receipt-val">/api/export/dsa (EU DSA)</span>
-            </div>
+          <div className="ledger-box">
+            {SAMPLE_RECEIPT.map((row) => (
+              <div key={row.key} className="ledger-row">
+                <span className="ledger-key">{row.key}</span>
+                <span className="ledger-val">{row.value}</span>
+              </div>
+            ))}
           </div>
-        </div>
+        </aside>
       </section>
 
       <section className="section">
         <div className="section-head">
-          <h2>Built for Users, Auditors &amp; Enterprise Buyers</h2>
+          <h2>Who uses the ledger</h2>
           <p>
-            End-to-end cryptographic accountability paired with self-serve onboarding
-            and enterprise compliance workflows.
+            One tamper-evident audit trail shared across operators, appellants,
+            and compliance teams.
           </p>
         </div>
 
-        <div className="grid-3">
-          <div className="card feature-card">
-            <h3>For Users &amp; Moderators</h3>
+        <div className="rule-columns">
+          <div className="rule-col">
+            <h3>Moderators &amp; Creators</h3>
             <p>
-              Sign in with Google or Email, submit Truth Feed actions, search live
-              entries, and share verifiable proof links for appeals.
+              Sign in with Google or email, record a decision in under two
+              minutes, and attach a permanent proof link to user notices.
             </p>
           </div>
-          <div className="card feature-card">
-            <h3>For Auditors &amp; Regulators</h3>
+          <div className="rule-col">
+            <h3>Auditors &amp; Regulators</h3>
             <p>
-              Verify SHA-256 commitments, Merkle inclusion paths, and Ed25519
-              signatures on /verify, or download EU DSA JSON packs.
+              Recompute SHA-256 leaf commitments, inspect Merkle sibling paths
+              on /verify, or pull EU DSA Art. 17 JSON bundles directly.
             </p>
           </div>
-          <div className="card feature-card">
-            <h3>For Trust &amp; Safety Teams</h3>
+          <div className="rule-col">
+            <h3>Trust &amp; Safety Leads</h3>
             <p>
-              Estimate engineering ROI on /pricing, connect Hive/Sightengine/C2PA
-              webhooks, and request an Enterprise pilot in one click.
+              Pair Hive, Sightengine, or internal classifiers with immutable
+              receipts and estimate build-vs-buy savings on /pricing.
             </p>
           </div>
         </div>
@@ -167,28 +147,30 @@ export default function HomePage() {
 
       <section id="roadmap" className="section">
         <div className="section-head">
-          <h2>Implementation &amp; Next-Phase Roadmap</h2>
+          <h2>Platform milestones</h2>
           <p>
-            User-level and sales-level phases shipped on VeriFeed, plus the
-            upcoming Enterprise Phase 5 milestones.
+            Core cryptographic logging and EU DSA exports are live; hardware
+            post-quantum witness cosigning follows in Phase 5.
           </p>
         </div>
 
-        <div className="roadmap-grid">
-          {NEXT_PHASES.map((item) => (
-            <article key={item.phase} className="card phase-card">
-              <div className="phase-top">
-                <span className="phase-tag">{item.phase}</span>
-                <span className={`phase-status ${item.active ? "active" : ""}`}>
+        <div className="ledger-timeline">
+          {MILESTONES.map((item) => (
+            <article key={item.phase} className="ledger-timeline-item">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <strong>{item.phase}</strong>
+                <span className={`pill ${item.active ? "pill-brand" : ""}`}>
                   {item.status}
                 </span>
               </div>
-              <h3 style={{ margin: 0, fontSize: "1.05rem" }}>{item.title}</h3>
-              <ul className="phase-list">
-                {item.items.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
+              <div>
+                <h3 style={{ fontSize: "1.125rem", marginBottom: 4 }}>
+                  {item.title}
+                </h3>
+                <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.875rem" }}>
+                  {item.notes}
+                </p>
+              </div>
             </article>
           ))}
         </div>

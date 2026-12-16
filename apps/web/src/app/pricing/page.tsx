@@ -4,13 +4,10 @@ export default function PricingPage() {
   return (
     <main className="page-shell">
       <div className="section-head">
-        <span className="pill pill-accent">Commercial &amp; Sales Plan</span>
-        <h1 style={{ margin: "10px 0 6px", fontSize: "2rem" }}>
-          Pricing, ROI &amp; Enterprise Pilots
-        </h1>
+        <h1>Pricing &amp; enterprise pilots</h1>
         <p>
-          Deploy cryptographically verifiable moderation receipts across your AI
-          safety and trust &amp; safety stack in minutes.
+          Start free on the shared ledger, or provision dedicated PostgreSQL
+          storage, inclusion proof SLAs, and EU DSA export workflows.
         </p>
       </div>
 

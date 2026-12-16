@@ -52,7 +52,10 @@ export function VerifyReceiptClient() {
   const [result, setResult] = useState<VerifyResponse | null>(null);
 
   const verifyById = useCallback(async (id: string) => {
-    if (!id.trim()) return;
+    if (!id.trim()) {
+      setError("Paste an entry UUID first so we know which receipt to look up.");
+      return;
+    }
     setLoading(true);
     setError(null);
     setResult(null);
@@ -63,11 +66,18 @@ export function VerifyReceiptClient() {
       );
       const data: VerifyResponse = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Entry not found");
+        throw new Error(
+          data.error ||
+            "We couldn't find a receipt with that ID. Double-check the UUID from the Truth Feed."
+        );
       }
       setResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Verification failed");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Verification failed. Please check the entry ID and try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -86,11 +96,24 @@ export function VerifyReceiptClient() {
       return;
     }
 
+    if (!rawJson.trim()) {
+      setError("Paste a ModReceipt JSON bundle first.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setResult(null);
     try {
-      const parsed = JSON.parse(rawJson);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawJson);
+      } catch {
+        throw new Error(
+          "That JSON doesn't look valid. Make sure you copied the full receipt bundle."
+        );
+      }
+
       const res = await fetch("/api/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -98,12 +121,14 @@ export function VerifyReceiptClient() {
       });
       const data: VerifyResponse = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Verification failed");
+        throw new Error(data.error || "Verification failed.");
       }
       setResult(data);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Invalid ModReceipt JSON payload"
+        err instanceof Error
+          ? err.message
+          : "Could not verify that receipt JSON."
       );
     } finally {
       setLoading(false);
@@ -112,37 +137,45 @@ export function VerifyReceiptClient() {
 
   return (
     <div className="grid-2" style={{ alignItems: "start" }}>
-      <section className="card">
-        <div className="auth-tabs" style={{ marginTop: 0 }}>
+      <section className="surface">
+        <div className="segmented" style={{ marginTop: 0 }} role="tablist">
           <button
             type="button"
-            className={`auth-tab ${mode === "id" ? "active" : ""}`}
-            style={{ background: mode === "id" ? undefined : "transparent", border: mode === "id" ? undefined : "none", cursor: "pointer" }}
-            onClick={() => setMode("id")}
+            role="tab"
+            aria-selected={mode === "id"}
+            className={`segmented-item ${mode === "id" ? "active" : ""}`}
+            onClick={() => {
+              setMode("id");
+              setError(null);
+            }}
           >
-            Verify by Entry ID
+            Check by entry ID
           </button>
           <button
             type="button"
-            className={`auth-tab ${mode === "json" ? "active" : ""}`}
-            style={{ background: mode === "json" ? undefined : "transparent", border: mode === "json" ? undefined : "none", cursor: "pointer" }}
-            onClick={() => setMode("json")}
+            role="tab"
+            aria-selected={mode === "json"}
+            className={`segmented-item ${mode === "json" ? "active" : ""}`}
+            onClick={() => {
+              setMode("json");
+              setError(null);
+            }}
           >
-            Verify Receipt JSON
+            Paste receipt JSON
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           {mode === "id" ? (
             <div className="form-group">
               <label htmlFor="verify-entry-id" className="form-label">
-                ModReceipt Entry ID (UUID)
+                ModReceipt entry ID
               </label>
               <input
                 id="verify-entry-id"
                 type="text"
                 className="form-input"
-                placeholder="Paste entry_id from /log..."
+                placeholder="e.g., 9d4c2a18-7b30-4f8b-9c2a-81e4f0a3c190"
                 value={entryId}
                 onChange={(e) => setEntryId(e.target.value)}
                 required
@@ -151,7 +184,7 @@ export function VerifyReceiptClient() {
           ) : (
             <div className="form-group">
               <label htmlFor="verify-json" className="form-label">
-                ModReceipt JSON Bundle
+                ModReceipt JSON bundle
               </label>
               <textarea
                 id="verify-json"
@@ -160,7 +193,7 @@ export function VerifyReceiptClient() {
                 placeholder='{"entry": {...}, "merkle_root": "...", "checkpoint_sig": {...}}'
                 value={rawJson}
                 onChange={(e) => setRawJson(e.target.value)}
-                style={{ fontFamily: "monospace", fontSize: "0.8rem" }}
+                style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem" }}
                 required
               />
             </div>
@@ -171,30 +204,32 @@ export function VerifyReceiptClient() {
             disabled={loading}
             className="btn btn-primary btn-full"
           >
-            {loading ? "Verifying Cryptographic Proofs..." : "Verify ModReceipt"}
+            {loading ? "Checking cryptographic proofs..." : "Check receipt proof"}
           </button>
         </form>
 
-        <div style={{ marginTop: 16, fontSize: "0.85rem", color: "var(--text-muted)" }}>
-          Need an entry ID?{" "}
-          <Link href="/log" style={{ color: "#a5b4fc" }}>
-            Browse the Live Truth Feed →
+        <div style={{ marginTop: 16 }}>
+          <Link href="/log" className="text-link">
+            Browse the Truth Feed for an entry ID →
           </Link>
         </div>
       </section>
 
-      <section className="card">
-        <h2 style={{ margin: "0 0 12px", fontSize: "1.18rem" }}>
-          Cryptographic Audit Result
+      <section className="surface">
+        <h2 style={{ fontSize: "1.25rem", marginBottom: 16 }}>
+          Verification result
         </h2>
 
-        {error && <div className="alert-error">{error}</div>}
+        {error && (
+          <div className="alert-error" role="alert">
+            {error}
+          </div>
+        )}
 
         {!result && !error && (
-          <div className="receipt-box">
-            Enter an <code>entry_id</code> or paste a downloaded ModReceipt JSON
-            to verify its SHA-256 content commitment, Merkle tree inclusion
-            proof, and Ed25519 checkpoint signature.
+          <div className="ledger-box">
+            Paste a receipt UUID or JSON bundle on the left to check its SHA-256
+            leaf hash, Merkle inclusion path, and Ed25519 checkpoint signature.
           </div>
         )}
 
@@ -202,32 +237,33 @@ export function VerifyReceiptClient() {
           <div>
             <div
               className={result.verified ? "alert-success" : "alert-error"}
+              role="status"
               style={{ fontWeight: 600 }}
             >
               {result.verified
-                ? "VERIFIED: Content commitment, Merkle proof, and Ed25519 signature passed."
-                : "VERIFICATION FAILED: One or more cryptographic checks did not pass."}
+                ? "Verified: content commitment, Merkle proof, and Ed25519 signature match."
+                : "Verification failed: at least one cryptographic check did not match."}
             </div>
 
             {result.checks && (
-              <div className="receipt-box" style={{ marginBottom: 14 }}>
-                <div className="receipt-row">
-                  <span className="receipt-key">SHA-256 Commitment</span>
-                  <span className="receipt-val">
+              <div className="ledger-box" style={{ marginBottom: 16 }}>
+                <div className="ledger-row">
+                  <span className="ledger-key">SHA-256 commitment</span>
+                  <span className="ledger-val">
                     {result.checks.commitment_valid ? "PASS" : "FAIL"}
                   </span>
                 </div>
                 {typeof result.checks.inclusion_valid === "boolean" && (
-                  <div className="receipt-row">
-                    <span className="receipt-key">Merkle Inclusion Proof</span>
-                    <span className="receipt-val">
+                  <div className="ledger-row">
+                    <span className="ledger-key">Merkle inclusion proof</span>
+                    <span className="ledger-val">
                       {result.checks.inclusion_valid ? "PASS" : "FAIL"}
                     </span>
                   </div>
                 )}
-                <div className="receipt-row">
-                  <span className="receipt-key">Ed25519 Checkpoint Sig</span>
-                  <span className="receipt-val">
+                <div className="ledger-row">
+                  <span className="ledger-key">Ed25519 checkpoint sig</span>
+                  <span className="ledger-val">
                     {result.checks.checkpoint_sig_valid ? "PASS" : "FAIL"}
                   </span>
                 </div>
@@ -235,47 +271,47 @@ export function VerifyReceiptClient() {
             )}
 
             {result.entry && (
-              <div className="receipt-box" style={{ marginBottom: 14 }}>
-                <div className="receipt-row">
-                  <span className="receipt-key">Entry ID</span>
-                  <span className="receipt-val">{result.entry.entry_id}</span>
+              <div className="ledger-box" style={{ marginBottom: 16 }}>
+                <div className="ledger-row">
+                  <span className="ledger-key">entry_id</span>
+                  <span className="ledger-val">{result.entry.entry_id}</span>
                 </div>
-                <div className="receipt-row">
-                  <span className="receipt-key">Decision</span>
-                  <span className="receipt-val">
+                <div className="ledger-row">
+                  <span className="ledger-key">decision</span>
+                  <span className="ledger-val">
                     {result.entry.action_type} ({result.entry.actor_type})
                   </span>
                 </div>
-                <div className="receipt-row">
-                  <span className="receipt-key">Timestamp</span>
-                  <span className="receipt-val">{result.entry.timestamp}</span>
+                <div className="ledger-row">
+                  <span className="ledger-key">recorded_at</span>
+                  <span className="ledger-val">{result.entry.timestamp}</span>
                 </div>
-                <div className="receipt-row">
-                  <span className="receipt-key">Merkle Index</span>
-                  <span className="receipt-val">
+                <div className="ledger-row">
+                  <span className="ledger-key">merkle_index</span>
+                  <span className="ledger-val">
                     #{result.merkle_index} of {result.current_tree_size}
                   </span>
                 </div>
-                <div className="receipt-row">
-                  <span className="receipt-key">Current Merkle Root</span>
-                  <span className="receipt-val">
-                    {result.current_merkle_root}
-                  </span>
+                <div className="ledger-row">
+                  <span className="ledger-key">merkle_root</span>
+                  <span className="ledger-val">{result.current_merkle_root}</span>
                 </div>
               </div>
             )}
 
             {result.inclusion_proof && (
-              <div className="receipt-box">
-                <div style={{ color: "var(--text-muted)", marginBottom: 6 }}>
-                  Merkle Sibling Proof Path ({result.inclusion_proof.length}{" "}
-                  hashes)
+              <div className="ledger-box">
+                <div style={{ color: "var(--muted)", marginBottom: 8 }}>
+                  Merkle sibling path ({result.inclusion_proof.length} hashes)
                 </div>
                 {result.inclusion_proof.length === 0 ? (
                   <div>Single-leaf tree (root equals leaf commitment).</div>
                 ) : (
                   result.inclusion_proof.map((hash, i) => (
-                    <div key={`${hash}-${i}`} style={{ fontSize: "0.75rem" }}>
+                    <div
+                      key={`${hash}-${i}`}
+                      style={{ overflowWrap: "anywhere", marginTop: 4 }}
+                    >
                       [{i}] {hash}
                     </div>
                   ))

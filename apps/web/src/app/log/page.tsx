@@ -9,32 +9,26 @@ export default function LogPage() {
           display: "flex",
           flexWrap: "wrap",
           justifyContent: "space-between",
-          alignItems: "center",
+          alignItems: "flex-end",
           gap: 16,
           marginBottom: 24,
         }}
       >
-        <div>
-          <span className="pill pill-accent">Transparency Log</span>
-          <h1 style={{ margin: "10px 0 4px", fontSize: "1.95rem" }}>
-            Truth Feed &amp; ModReceipt Ledger
-          </h1>
-          <p style={{ margin: 0, color: "var(--text-muted)" }}>
-            Submit authenticated moderation entries, inspect live Merkle
-            commitments, and export EU DSA compliance bundles.
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <h1>Truth Feed</h1>
+          <p>
+            Record signed moderation receipts and inspect the live SHA-256
+            Merkle ledger.
           </p>
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-          <Link href="/api/log" className="btn btn-secondary">
-            Merkle Root JSON
-          </Link>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           <Link href="/verify" className="btn btn-secondary">
-            Verify Receipt
+            Verify a receipt
           </Link>
-          <Link href="/#roadmap" className="btn btn-secondary">
-            Next Phases
-          </Link>
+          <a href="/api/export/dsa" className="btn btn-secondary">
+            Download DSA JSON
+          </a>
         </div>
       </div>
 

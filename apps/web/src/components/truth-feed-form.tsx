@@ -44,29 +44,32 @@ const ACTOR_TYPES = ["AdminPanel", "AI"];
 
 const PRESETS: Array<{ label: string; data: LogEntryFormData }> = [
   {
-    label: "AI Deepfake Flag",
+    label: "AI deepfake flag",
     data: {
       action_type: "AIModeration",
       actor_type: "AI",
-      policy_reason: "Synthetic media detected without C2PA origin manifest (EU AI Act Art. 50)",
+      policy_reason:
+        "Synthetic media detected without C2PA origin manifest (EU AI Act Art. 50)",
       model_version: "verifeed-guard-v2.4",
     },
   },
   {
-    label: "Human Panel Takedown",
+    label: "Human panel takedown",
     data: {
       action_type: "AdminRemovePost",
       actor_type: "AdminPanel",
-      policy_reason: "DSA Art. 17 Statement of Reasons: coordinated impersonation confirmed by 2 reviewers",
+      policy_reason:
+        "DSA Art. 17 Statement of Reasons: coordinated impersonation confirmed by 2 reviewers",
       model_version: "human-review-panel-v1",
     },
   },
   {
-    label: "Fact-Check Correction",
+    label: "Fact-check correction",
     data: {
       action_type: "PostCorrected",
       actor_type: "AdminPanel",
-      policy_reason: "Source attribution updated with primary peer-reviewed citation",
+      policy_reason:
+        "Source attribution updated with primary peer-reviewed citation",
       model_version: "community-note-v1",
     },
   },
@@ -138,13 +141,24 @@ export function TruthFeedForm({
       const data: LogSubmitResponse = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to create log entry");
+        if (response.status === 401) {
+          throw new Error(
+            "You need to sign in before signing a receipt. Use Google or email on the right."
+          );
+        }
+        throw new Error(
+          data.error || "Could not record this receipt. Please try again."
+        );
       }
 
       setResult(data);
       onSubmit?.(formData, data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while recording this entry."
+      );
     } finally {
       setLoading(false);
     }
@@ -165,45 +179,46 @@ export function TruthFeedForm({
             key={preset.label}
             type="button"
             className="btn btn-secondary"
-            style={{ padding: "6px 11px", fontSize: "0.78rem" }}
+            style={{ padding: "0 12px" }}
             onClick={() => applyPreset(preset.data)}
           >
-            + {preset.label}
+            {preset.label}
           </button>
         ))}
       </div>
 
-      {error && <div className="alert-error">{error}</div>}
+      {error && (
+        <div className="alert-error" role="alert">
+          {error}
+        </div>
+      )}
 
       {result && (
-        <div
-          className="alert-success"
-          style={{ wordBreak: "break-all", fontSize: "0.84rem" }}
-        >
+        <div className="alert-success" role="status">
           <div style={{ marginBottom: 6 }}>
-            <strong>ModReceipt signed &amp; committed!</strong>{" "}
+            <strong>Receipt signed and appended.</strong>{" "}
             {result.persistence ? `(${result.persistence})` : ""}
           </div>
-          <div>Entry ID: {result.entry_id}</div>
-          <div>
-            Merkle Index: #{result.merkle_index} · Tree Size: {result.tree_size}
+          <div style={{ fontFamily: "var(--font-mono)", overflowWrap: "anywhere" }}>
+            Entry ID: {result.entry_id}
+            <br />
+            Leaf #{result.merkle_index} · Tree size {result.tree_size}
+            <br />
+            Root: {result.merkle_root}
           </div>
-          <div>Merkle Root: {result.merkle_root}</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
             <Link
               href={`/verify?entry_id=${encodeURIComponent(result.entry_id || "")}`}
               className="btn btn-primary"
-              style={{ padding: "6px 12px", fontSize: "0.8rem" }}
             >
-              Verify Proof →
+              Verify proof →
             </Link>
             <button
               type="button"
               onClick={downloadReceipt}
               className="btn btn-secondary"
-              style={{ padding: "6px 12px", fontSize: "0.8rem" }}
             >
-              Download Receipt JSON
+              Download receipt JSON
             </button>
           </div>
         </div>
@@ -213,7 +228,7 @@ export function TruthFeedForm({
         <div className="grid-2">
           <div className="form-group">
             <label htmlFor="action_type" className="form-label">
-              Action Type
+              Action type
             </label>
             <select
               id="action_type"
@@ -232,7 +247,7 @@ export function TruthFeedForm({
 
           <div className="form-group">
             <label htmlFor="actor_type" className="form-label">
-              Actor Type
+              Actor type
             </label>
             <select
               id="actor_type"
@@ -252,10 +267,8 @@ export function TruthFeedForm({
 
         <div className="form-group">
           <label htmlFor="policy_reason" className="form-label">
-            Policy Reason / Statement of Reasons{" "}
-            <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
-              (recommended for EU DSA auditability)
-            </span>
+            Statement of reasons{" "}
+            <span className="form-hint">(recommended for EU DSA auditability)</span>
           </label>
           <textarea
             id="policy_reason"
@@ -264,17 +277,14 @@ export function TruthFeedForm({
             className="form-input"
             value={formData.policy_reason || ""}
             onChange={handleChange}
-            placeholder="Describe why this content was flagged, corrected, or approved..."
+            placeholder="Explain why this content was flagged, corrected, or removed..."
             style={{ resize: "vertical" }}
           />
         </div>
 
         <div className="form-group">
           <label htmlFor="model_version" className="form-label">
-            Model / Policy Version{" "}
-            <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>
-              (optional)
-            </span>
+            Model or panel version <span className="form-hint">(optional)</span>
           </label>
           <input
             id="model_version"
@@ -292,7 +302,7 @@ export function TruthFeedForm({
           disabled={loading}
           className="btn btn-primary btn-full"
         >
-          {loading ? "Signing & Recording Entry..." : "Sign & Append ModReceipt"}
+          {loading ? "Signing receipt..." : "Sign & record receipt"}
         </button>
       </form>
     </div>
