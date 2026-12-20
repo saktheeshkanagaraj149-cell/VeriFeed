@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VeriFeed - Product and Technical Documentation</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 20mm 17mm; }
+  @page :first { margin: 0; }
+  :root { --ink: #13262F; --brand: #1F5143; --tint: #EEF3F1; --accent: #C2593F; --muted: #5C5A54; --rule: #D5DEDA; }
+  * { box-sizing: border-box; }
+  body { font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.5; color: var(--ink); margin: 0; }
+  h1, h2, h3 { font-family: Cambria, Georgia, serif; color: var(--ink); line-height: 1.2; }
+  h1 { font-size: 30pt; margin: 0 0 6mm; }
+  h2 { font-size: 17pt; margin: 10mm 0 3mm; padding-top: 1mm; break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 5mm 0 2mm; color: var(--brand); break-after: avoid; }
+  p { margin: 0 0 2.6mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  code { font-family: "Courier New", Consolas, monospace; font-size: 9.2pt; background: var(--tint); padding: 0 1.2mm; border-radius: 2px; }
+  pre { font-family: "Courier New", Consolas, monospace; font-size: 8.6pt; line-height: 1.4; background: var(--ink); color: #EEF3F1; padding: 3.5mm 4mm; border-radius: 6px; white-space: pre-wrap; word-break: break-word; break-inside: avoid; margin: 0 0 3.5mm; }
+  pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.6pt; break-inside: auto; }
+  th { text-align: left; background: var(--brand); color: #fff; font-weight: 700; padding: 1.8mm 2.4mm; }
+  td { padding: 1.6mm 2.4mm; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr { break-inside: avoid; }
+  .lead { font-size: 12pt; color: var(--muted); }
+  .note { background: var(--tint); border-radius: 6px; padding: 3mm 4mm; margin: 0 0 4mm; break-inside: avoid; }
+  .warn { color: var(--accent); font-weight: 700; }
+  .chapter { break-before: auto; }
+  h2 + *, h3 + * { break-before: avoid; }
+  /* cover */
+  .cover { height: 296mm; width: 210mm; display: flex; flex-direction: column; justify-content: space-between; background: var(--ink); color: #fff; margin: 0; padding: 40mm 24mm 28mm; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cover h1 { color: #fff; font-size: 46pt; margin: 0; }
+  .cover .sub { color: #8FB8AA; font-size: 17pt; margin-top: 4mm; font-family: Calibri, sans-serif; }
+  .cover .meta { color: #8FB8AA; font-size: 10.5pt; }
+  .cover .card { background: #fff; color: var(--ink); border-radius: 8px; padding: 6mm 7mm; width: 92mm; font-family: "Courier New", monospace; font-size: 10pt; line-height: 1.6; }
+  .cover .card .label { color: var(--accent); font-family: Calibri, sans-serif; font-weight: 700; letter-spacing: 3px; font-size: 10pt; }
+  .toc { columns: 2; column-gap: 10mm; padding-left: 5mm; }
+  .toc li { break-inside: avoid; }
+  figure { margin: 0 0 4mm; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 1.5mm; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm; }
+  .box { background: var(--tint); border-radius: 6px; padding: 3mm 4mm; break-inside: avoid; }
+  .box h3 { margin-top: 0; }
+  .ok { color: var(--brand); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div>
+    <h1>VeriFeed</h1>
+    <div class="sub">Product and technical documentation</div>
+  </div>
+  <div class="card">
+    <div class="label">RECEIPT</div>
+    <b>AIDecision</b><br>
+    model&nbsp; credit-scorer-v3.2<br>
+    leaf&nbsp;&nbsp; #1042 of 1043<br>
+    root&nbsp;&nbsp; 8f3c…e21a<br>
+    <span style="color:#1F5143;font-family:Calibri,sans-serif;font-weight:700">&#10004; Verified: signed by the log key</span>
+  </div>
+  <div class="meta">Version: December 2026 &nbsp;·&nbsp; Status: working product, local deployment, pre-pilot</div>
+</section>
+
+<h2 style="margin-top:0">Contents</h2>
+<ol class="toc">
+  <li>Overview</li>
+  <li>Architecture</li>
+  <li>How a receipt is made and verified</li>
+  <li>Data model</li>
+  <li>API reference</li>
+  <li>SDK reference</li>
+  <li>Plans, metering and rate limits</li>
+  <li>Security model</li>
+  <li>Running VeriFeed</li>
+  <li>Testing and results</li>
+  <li>Known gaps and roadmap</li>
+</ol>
+
+<h2>1. Overview</h2>
+<p class="lead">VeriFeed gives every automated decision a tamper-evident receipt, so a company can later prove what its system decided, when, with which model version and under which rule.</p>
+<p>Each decision is recorded as an entry in an append-only log. The entry is hashed, placed in a Merkle tree and covered by a signed checkpoint. The receipt returned to the caller bundles the entry, a proof that it is in the tree, and the signed checkpoint. Anyone holding the receipt and VeriFeed's public key can check that the entry was not edited, backdated or removed, without trusting VeriFeed or the company that made the decision.</p>
+<div class="grid2">
+  <div class="box"><h3>Who uses it</h3>Teams whose automated decisions get challenged: lending and fintech, insurance, HR tech, AI agent platforms, marketplaces and trust and safety, and the public sector.</div>
+  <div class="box"><h3>What it is not</h3>It does not judge whether a decision was fair or correct, and it cannot prove that every decision was recorded. It proves that what was recorded has not changed since.</div>
+</div>
+
+<h2 class="chapter">2. Architecture</h2>
+<p>VeriFeed is a TypeScript monorepo: a Next.js 15 web application that serves the dashboard and the API, a shared core library with the cryptography, and a client SDK. All state lives in PostgreSQL.</p>
+<figure>
+<svg viewBox="0 0 760 400" width="100%" role="img" aria-label="VeriFeed architecture" font-family="Calibri, Segoe UI, sans-serif" font-size="13">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5C5A54"/></marker></defs>
+  <!-- clients -->
+  <rect x="10" y="20" width="200" height="64" rx="8" fill="#EEF3F1" stroke="#1F5143"/>
+  <text x="110" y="47" text-anchor="middle" font-weight="700" fill="#13262F">Customer system</text>
+  <text x="110" y="66" text-anchor="middle" fill="#5C5A54">SDK or REST, API key</text>
+  <rect x="10" y="110" width="200" height="64" rx="8" fill="#EEF3F1" stroke="#1F5143"/>
+  <text x="110" y="137" text-anchor="middle" font-weight="700" fill="#13262F">Dashboard user</text>
+  <text x="110" y="156" text-anchor="middle" fill="#5C5A54">Browser, session login</text>
+  <rect x="10" y="200" width="200" height="64" rx="8" fill="#EEF3F1" stroke="#1F5143"/>
+  <text x="110" y="227" text-anchor="middle" font-weight="700" fill="#13262F">Auditor</text>
+  <text x="110" y="246" text-anchor="middle" fill="#5C5A54">Public endpoints, no key</text>
+  <!-- app -->
+  <rect x="260" y="10" width="290" height="300" rx="10" fill="none" stroke="#1F5143" stroke-width="2"/>
+  <text x="276" y="34" font-weight="700" font-size="14" fill="#1F5143">Next.js app (apps/web)</text>
+  <rect x="278" y="48" width="254" height="40" rx="6" fill="#fff" stroke="#8FB8AA"/>
+  <text x="405" y="73" text-anchor="middle" fill="#13262F">Auth: API keys, Better Auth sessions</text>
+  <rect x="278" y="96" width="254" height="40" rx="6" fill="#fff" stroke="#8FB8AA"/>
+  <text x="405" y="121" text-anchor="middle" fill="#13262F">Rate limits and usage metering</text>
+  <rect x="278" y="144" width="254" height="40" rx="6" fill="#fff" stroke="#8FB8AA"/>
+  <text x="405" y="169" text-anchor="middle" fill="#13262F">Log store: append, proofs, verify</text>
+  <rect x="278" y="192" width="254" height="40" rx="6" fill="#C2593F" fill-opacity="0.12" stroke="#C2593F"/>
+  <text x="405" y="217" text-anchor="middle" fill="#13262F">Checkpoint signer (Ed25519)</text>
+  <rect x="278" y="240" width="254" height="56" rx="6" fill="#EEF3F1" stroke="#1F5143"/>
+  <text x="405" y="263" text-anchor="middle" font-weight="700" fill="#13262F">Core library (packages/shared)</text>
+  <text x="405" y="282" text-anchor="middle" fill="#5C5A54">RFC 9162 Merkle tree, receipts</text>
+  <!-- db -->
+  <rect x="600" y="60" width="150" height="200" rx="10" fill="#EEF3F1" stroke="#1F5143"/>
+  <text x="675" y="86" text-anchor="middle" font-weight="700" fill="#13262F">PostgreSQL</text>
+  <text x="675" y="110" text-anchor="middle" fill="#5C5A54">vf_log_entries</text>
+  <text x="675" y="130" text-anchor="middle" fill="#5C5A54">vf_checkpoints</text>
+  <text x="675" y="150" text-anchor="middle" fill="#5C5A54">vf_log_state</text>
+  <text x="675" y="170" text-anchor="middle" fill="#5C5A54">vf_tenants, vf_api_keys</text>
+  <text x="675" y="190" text-anchor="middle" fill="#5C5A54">vf_usage, vf_rate_limits</text>
+  <text x="675" y="210" text-anchor="middle" fill="#5C5A54">vf_user, vf_session …</text>
+  <!-- arrows -->
+  <g stroke="#5C5A54" stroke-width="1.4" fill="none">
+    <path d="M210 52H258" marker-end="url(#a)"/>
+    <path d="M210 142H258" marker-end="url(#a)"/>
+    <path d="M210 232H258" marker-end="url(#a)"/>
+    <path d="M550 160H598" marker-end="url(#a)"/>
+  </g>
+  <!-- offline path -->
+  <rect x="10" y="330" width="540" height="56" rx="8" fill="none" stroke="#8FB8AA" stroke-dasharray="5 4"/>
+  <text x="26" y="354" font-weight="700" fill="#13262F">Offline verification</text>
+  <text x="26" y="374" fill="#5C5A54">Receipt + pinned public key → commitment, inclusion and signature checked locally, no server needed</text>
+</svg>
+<figcaption>Figure 1. Components. All VeriFeed tables use the <code>vf_</code> prefix so the database can be shared safely.</figcaption>
+</figure>
+<table>
+  <tr><th style="width:28%">Part</th><th style="width:30%">Location</th><th>Responsibility</th></tr>
+  <tr><td>Core library</td><td><code>packages/shared</code></td><td>Canonical JSON commitments, RFC 9162 Merkle tree, inclusion and consistency proofs, compact frontier, Ed25519 checkpoints, receipt verification</td></tr>
+  <tr><td>Web app and API</td><td><code>apps/web</code></td><td>Dashboard, public pages, REST API, authentication, rate limits, metering, storage</td></tr>
+  <tr><td>SDK</td><td><code>packages/sdk</code></td><td>Client for recording decisions, reading usage and verifying receipts offline</td></tr>
+  <tr><td>Operator script</td><td><code>scripts/plan.mjs</code></td><td>List logs with usage; change a customer's plan</td></tr>
+  <tr><td>Legacy Rust prototype</td><td><code>services/core-api</code></td><td>Superseded; uses the old algorithm. The TypeScript core is the source of truth</td></tr>
+</table>
+
+<h2 class="chapter">3. How a receipt is made and verified</h2>
+<h3>3.1 Recording a decision</h3>
+<ol>
+  <li><b>Validate.</b> The API checks the fields and the caller's API key, scope, rate limit and monthly quota.</li>
+  <li><b>Commit.</b> VeriFeed adds a timestamp and <code>prev_hash</code> (the previous entry's commitment), then computes <code>content_commitment</code> = SHA-256 of the entry's canonical JSON (keys sorted, no whitespace).</li>
+  <li><b>Log.</b> The leaf hash is <code>SHA-256(0x00 ‖ commitment)</code>, appended to the log's RFC 9162 Merkle tree. Interior nodes are <code>SHA-256(0x01 ‖ left ‖ right)</code>.</li>
+  <li><b>Sign.</b> A checkpoint signs the message <code>verifeed.checkpoint.v1\n&lt;origin&gt;\n&lt;tree_size&gt;\n&lt;root&gt;\n</code> with Ed25519.</li>
+  <li><b>Return.</b> The receipt holds the entry, its leaf index, its inclusion proof and the signed checkpoint.</li>
+</ol>
+<p>Steps 2 to 5 run in one database transaction under a per-log lock, together with the quota charge, so concurrent writes stay ordered and counted exactly. Appends use a stored Merkle frontier (the roots of the perfect subtrees), so recording costs O(log n) regardless of log size.</p>
+
+<h3>3.2 Receipt format</h3>
+<pre><code>{
+  "version": "verifeed.receipt.v1",
+  "entry": {
+    "entry_id": "application-1042:prescreen",
+    "timestamp": "2026-12-20T10:42:49.923Z",
+    "action_type": "AIDecision",
+    "actor_type": "AI",
+    "policy_reason": "Declined: debt-to-income 52% exceeds 45% limit",
+    "model_version": "credit-scorer-v3.2",
+    "subject_ref": "4be1…c09a",
+    "prev_hash": "91d0…7f3e",
+    "content_commitment": "8f3c…e21a"
+  },
+  "leaf_index": 1042,
+  "inclusion_proof": ["…", "…"],
+  "checkpoint": {
+    "origin": "verifeed.local/log/acme-lending",
+    "tree_size": 1043,
+    "root_hash": "…",
+    "key_id": "1668b41e5ab9f938",
+    "public_key": "&lt;base64 Ed25519 key&gt;",
+    "signature": "&lt;base64 signature&gt;"
+  }
+}</code></pre>
+<p style="font-size:9pt;color:var(--muted)">Example values are shortened with "…".</p>
+
+<h3>3.3 The five verification checks</h3>
+<table>
+  <tr><th style="width:24%">Check</th><th>What it proves</th><th style="width:20%">Where it runs</th></tr>
+  <tr><td>Commitment</td><td>The entry's fields hash to its <code>content_commitment</code>: nothing was edited</td><td>Offline</td></tr>
+  <tr><td>Merkle inclusion</td><td>The entry is leaf <code>leaf_index</code> of the tree whose root the checkpoint signs</td><td>Offline</td></tr>
+  <tr><td>Checkpoint signature</td><td>The checkpoint was signed by a <i>trusted</i> VeriFeed key; a valid signature from any other key is rejected</td><td>Offline</td></tr>
+  <tr><td>Present in live log</td><td>The same entry still sits at the same index today</td><td>Server</td></tr>
+  <tr><td>Consistency</td><td>The receipt's tree is a prefix of the latest signed tree: earlier history was not rewritten</td><td>Server proof, checked locally by the SDK</td></tr>
+</table>
+
+<h2 class="chapter">4. Data model</h2>
+<table>
+  <tr><th style="width:24%">Table</th><th>Contents</th></tr>
+  <tr><td><code>vf_tenants</code></td><td>One row per customer log: slug, name, owner, plan (<code>demo</code>, <code>free</code>, <code>growth</code>, <code>enterprise</code>), public flag</td></tr>
+  <tr><td><code>vf_api_keys</code></td><td>SHA-256 hash of each key (never the key), display prefix, scopes, created, last used, revoked</td></tr>
+  <tr><td><code>vf_log_entries</code></td><td>Entries keyed by (tenant, seq); <code>seq</code> is the 0-based leaf index; unique (tenant, entry_id); internal <code>submitted_by</code></td></tr>
+  <tr><td><code>vf_checkpoints</code></td><td>Signed checkpoint for every tree size of every log</td></tr>
+  <tr><td><code>vf_log_state</code></td><td>Per log: tree size, last commitment and Merkle frontier, for O(log n) appends</td></tr>
+  <tr><td><code>vf_usage</code></td><td>Daily counters per log and metric (<code>entries</code>, <code>api_calls</code>)</td></tr>
+  <tr><td><code>vf_rate_limits</code></td><td>Fixed one-minute windows per bucket (key, IP, user); pruned after a day</td></tr>
+  <tr><td><code>vf_sales_leads</code></td><td>Pilot requests from the pricing page</td></tr>
+  <tr><td><code>vf_user</code>, <code>vf_session</code>, <code>vf_account</code>, <code>vf_verification</code></td><td>Better Auth tables for dashboard accounts</td></tr>
+</table>
+<p>Schema creation and migrations run automatically on first use and are idempotent.</p>
+
+<h2 class="chapter">5. API reference</h2>
+<p>All responses are JSON with a <code>success</code> flag. API-key requests send <code>Authorization: Bearer vf_live_…</code>.</p>
+<table>
+  <tr><th style="width:36%">Endpoint</th><th style="width:16%">Auth</th><th>Purpose</th></tr>
+  <tr><td><code>POST /api/v1/entries</code></td><td>Key: append</td><td>Record a decision; returns <code>receipt</code> and month-to-date <code>usage</code> (HTTP 201)</td></tr>
+  <tr><td><code>GET /api/v1/entries</code></td><td>Key: read</td><td>Recent entries; filters <code>action_type</code>, <code>actor_type</code>, <code>q</code>, <code>limit</code> (max 200)</td></tr>
+  <tr><td><code>GET /api/v1/entries/:entry_id</code></td><td>Key: read</td><td>Fresh receipt for one entry plus live checks</td></tr>
+  <tr><td><code>GET /api/v1/usage</code></td><td>Key: read</td><td>Plan, month-to-date quota, API calls, last 30 days</td></tr>
+  <tr><td><code>GET /api/v1/logs/:slug/checkpoint</code></td><td>Public</td><td>Latest signed checkpoint and trusted keys</td></tr>
+  <tr><td><code>GET /api/v1/logs/:slug/consistency?from=N</code></td><td>Public</td><td>Consistency proof from size N to the latest checkpoint</td></tr>
+  <tr><td><code>POST /api/verify</code></td><td>Public</td><td>Verify a receipt JSON (log found from its origin) or <code>{entry_id}</code> on the demo log</td></tr>
+  <tr><td><code>GET /api/log/public-key</code></td><td>Public</td><td>Current and trusted Ed25519 public keys</td></tr>
+  <tr><td><code>GET /api/export/dsa</code></td><td>Key: read, or public</td><td>Statement-of-reasons style export (your log with a key, otherwise the demo log)</td></tr>
+  <tr><td><code>GET, POST /api/log</code>; <code>GET /api/log/proof/:id</code></td><td>Public / login</td><td>Public demo log used by the website</td></tr>
+  <tr><td><code>/api/tenants</code>, <code>/api/tenants/:slug/keys[/:id]</code></td><td>Login</td><td>Dashboard: create logs, create and revoke keys, read usage</td></tr>
+</table>
+<h3>Entry fields</h3>
+<table>
+  <tr><th style="width:20%">Field</th><th style="width:14%">Required</th><th>Rules</th></tr>
+  <tr><td><code>action_type</code></td><td>Yes</td><td>One of: AIDecision, AgentAction, HumanOverride, AIModeration, AdminRemovePost, AdminMarkFalse, AdminIssueWarning, AdminIssueMute, AdminSuspend, PostCreated, PostCorrected, SourceVote</td></tr>
+  <tr><td><code>actor_type</code></td><td>Yes</td><td>AI, Agent, Human or AdminPanel</td></tr>
+  <tr><td><code>model_version</code></td><td>No</td><td>Up to 200 characters</td></tr>
+  <tr><td><code>policy_reason</code></td><td>No</td><td>Up to 2,000 characters; describe the rule, not the person</td></tr>
+  <tr><td><code>subject_ref</code></td><td>No</td><td>Up to 200 characters; a keyed hash (HMAC-SHA256) of the internal id, never personal data</td></tr>
+  <tr><td><code>entry_id</code></td><td>No</td><td>Up to 128 characters of letters, digits, <code>. _ : -</code>; duplicates return 409, which makes retries safe</td></tr>
+</table>
+<h3>Status codes</h3>
+<table>
+  <tr><th style="width:12%">Code</th><th>Meaning</th></tr>
+  <tr><td>400</td><td>Invalid field or body</td></tr>
+  <tr><td>401</td><td>Missing, unknown or revoked key; or not signed in</td></tr>
+  <tr><td>402</td><td>Monthly allowance used up (Starter)</td></tr>
+  <tr><td>403</td><td>Key lacks the required scope</td></tr>
+  <tr><td>404</td><td>Entry or log not found for this caller</td></tr>
+  <tr><td>409</td><td>Duplicate <code>entry_id</code> or log slug</td></tr>
+  <tr><td>429</td><td>Rate limited; <code>Retry-After</code> gives the wait in seconds</td></tr>
+  <tr><td>500</td><td>Server error; nothing partial is written</td></tr>
+</table>
+
+<h2 class="chapter">6. SDK reference</h2>
+<pre><code>import { VeriFeed, VeriFeedApiError } from "@verifeed/sdk";
+
+const vf = new VeriFeed({ apiKey: process.env.VERIFEED_API_KEY!, baseUrl: "https://…" });
+
+const receipt = await vf.record({
+  action_type: "AIDecision", actor_type: "AI",
+  model_version: "credit-scorer-v3.2",
+  policy_reason: "Declined: debt-to-income 52% exceeds 45% limit",
+});
+
+await vf.verifyOffline(receipt);               // commitment + inclusion + trusted signature
+await vf.verifyStillInLog(receipt, "acme");    // consistency with the latest checkpoint
+const usage = await vf.usage();                // plan, quota, daily counts</code></pre>
+<table>
+  <tr><th style="width:30%">Method</th><th>Behaviour</th></tr>
+  <tr><td><code>record(input)</code></td><td>Records a decision and returns its receipt; sets <code>lastUsage</code></td></tr>
+  <tr><td><code>list(params)</code></td><td>Recent entries, latest root and checkpoint</td></tr>
+  <tr><td><code>getEntry(id)</code></td><td>Fresh receipt and server-side checks</td></tr>
+  <tr><td><code>usage()</code></td><td>Plan, month-to-date quota, API calls, last 30 days</td></tr>
+  <tr><td><code>trustedKeys()</code></td><td>Pinned keys if given, otherwise fetched once from the server</td></tr>
+  <tr><td><code>verifyOffline(receipt)</code></td><td>Local commitment, inclusion and signature checks</td></tr>
+  <tr><td><code>verifyStillInLog(receipt, slug)</code></td><td>Fetches a consistency proof and verifies it locally against a trusted latest checkpoint</td></tr>
+</table>
+<p>Errors are <code>VeriFeedApiError</code> with <code>status</code>, <code>isQuotaExceeded</code> (402) and <code>isRateLimited</code> (429). Rate-limited requests are retried after <code>Retry-After</code>, twice by default (<code>maxRetries</code>).</p>
+
+<h2 class="chapter">7. Plans, metering and rate limits</h2>
+<table>
+  <tr><th>Plan</th><th>Decisions per month</th><th>Past the allowance</th><th>Requests per minute per key</th></tr>
+  <tr><td>Starter (<code>free</code>, default)</td><td>10,000</td><td>Refused (402)</td><td>120</td></tr>
+  <tr><td>Growth (<code>growth</code>)</td><td>500,000 included</td><td>Recorded and counted as overage</td><td>1,200</td></tr>
+  <tr><td>Enterprise (<code>enterprise</code>)</td><td>Unlimited</td><td>Not applicable</td><td>6,000</td></tr>
+  <tr><td>Public demo (<code>demo</code>)</td><td>5,000</td><td>Refused (402)</td><td>60</td></tr>
+</table>
+<ul>
+  <li><b>Metering</b> counts each decision inside the append transaction, under the log lock, so counts are exact and refused writes never enter the log. API calls are counted per authenticated request.</li>
+  <li><b>Rate limits</b> use fixed one-minute windows stored in PostgreSQL, so they hold across server instances: per API key by plan; 60 per minute per IP on public endpoints; 10 per minute per user for website demo writes; 5 per hour per IP for sales leads; Better Auth sign-in and sign-up throttling.</li>
+  <li><b>Headers</b> <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, <code>X-RateLimit-Reset</code> on every API response; <code>Retry-After</code> on 429.</li>
+  <li><b>Plan changes</b> are made by the operator: <code>npm run plan -- set &lt;slug&gt; growth</code>.</li>
+</ul>
+
+<h2 class="chapter">8. Security model</h2>
+<table>
+  <tr><th style="width:30%">Threat</th><th>Mitigation</th></tr>
+  <tr><td>An entry is edited after recording</td><td>Commitment check fails; the chain and Merkle root change</td></tr>
+  <tr><td>A receipt is forged with another key</td><td>Verification only accepts pinned VeriFeed keys</td></tr>
+  <tr><td>History is rewritten or reordered</td><td>Consistency proofs against checkpoints saved by customers and auditors</td></tr>
+  <tr><td>One customer reads another's log</td><td>Keys bound to one log; other logs answer 404</td></tr>
+  <tr><td>An API key leaks</td><td>Only hashes stored; keys scoped and revocable; last-used shown in the dashboard</td></tr>
+  <tr><td>Abuse and brute force</td><td>Per-key, per-IP and sign-in rate limits</td></tr>
+  <tr><td>Concurrent writes corrupt the log</td><td>Per-log advisory lock and transaction; state checked against stored entries on every append</td></tr>
+  <tr><td>Personal data in an immutable log</td><td>Schema designed for keyed hashes; guidance forbids personal data</td></tr>
+</table>
+<div class="note"><span class="warn">Current limits.</span> No SOC 2 or ISO 27001 certification yet. The signing key is a server secret, not yet in a KMS or HSM. No independent witnesses yet; customers' saved checkpoints fill that role. Client IPs come from <code>X-Forwarded-For</code>, which is trustworthy only behind a proxy that sets it.</div>
+
+<h2 class="chapter">9. Running VeriFeed</h2>
+<h3>Requirements</h3>
+<p>Node.js 22 or later and a PostgreSQL database. Install dependencies from the repository root only; installing inside <code>apps/web</code> as well creates two copies of React and breaks the build.</p>
+<pre><code>npm install          # repository root
+npm test             # core cryptography tests
+npm run dev          # http://localhost:3000
+npm run build        # production build
+npm run plan -- list # logs, plans and usage</code></pre>
+<h3>Environment (<code>apps/web/.env.local</code>)</h3>
+<table>
+  <tr><th style="width:36%">Variable</th><th>Purpose</th></tr>
+  <tr><td><code>DATABASE_URL</code></td><td>PostgreSQL connection string; URL-encode special characters in the password</td></tr>
+  <tr><td><code>BETTER_AUTH_SECRET</code></td><td>Session secret, 32 random bytes in base64</td></tr>
+  <tr><td><code>BETTER_AUTH_URL</code></td><td>Public base URL of the app</td></tr>
+  <tr><td><code>CHECKPOINT_SIGNING_KEY</code></td><td>Ed25519 seed, 32 random bytes in base64. Losing it means new checkpoints use a new key</td></tr>
+  <tr><td><code>VERIFEED_TRUSTED_KEYS</code></td><td>Optional: retired public keys still accepted for old receipts</td></tr>
+  <tr><td><code>VERIFEED_LOG_ORIGIN</code></td><td>Optional: name bound into checkpoints (default <code>verifeed.local/log</code>)</td></tr>
+  <tr><td><code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code></td><td>Optional Google sign-in</td></tr>
+  <tr><td><code>DATABASE_SSL_CA</code></td><td>Optional CA certificate to pin the database TLS connection</td></tr>
+</table>
+<p>Generate secrets with <code>node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"</code>. Secrets are never committed; <code>.env*.local</code> is git-ignored.</p>
+
+<h2 class="chapter">10. Testing and results</h2>
+<table>
+  <tr><th style="width:34%">Suite</th><th style="width:12%">Result</th><th>Covers</th></tr>
+  <tr><td>Core unit tests</td><td class="ok">10 / 10</td><td>RFC 6962 reference vectors; inclusion proofs for every index of sizes 1–64; consistency for every pair of sizes 1–40; tampered proofs; forged and edited receipts; chain integrity; frontier equal to the full tree for sizes 1–200</td></tr>
+  <tr><td>Website and demo flow</td><td class="ok">13 / 13</td><td>Sign-up, append, validation, duplicates, proof lookup, old receipts after growth, edited and forged receipts rejected, no personal data in public output</td></tr>
+  <tr><td>Customers and API keys</td><td class="ok">17 / 17</td><td>Migration, private logs, key scopes, unknown and revoked keys, isolation between users and logs, public checkpoint</td></tr>
+  <tr><td>Metering and limits</td><td class="ok">16 / 16</td><td>20 concurrent writes all verify with exact metering; Starter hard limit; Growth overage; SDK quota errors and retries; per-key, per-IP and sign-in limits</td></tr>
+</table>
+<p>The production build completes without type errors. End-to-end suites run against a live local server and database.</p>
+
+<h2 class="chapter">11. Known gaps and roadmap</h2>
+<table>
+  <tr><th style="width:26%">Area</th><th style="width:37%">Today</th><th>Next</th></tr>
+  <tr><td>Key custody</td><td>Signing key in an environment variable</td><td>KMS or HSM, documented rotation</td></tr>
+  <tr><td>Independence</td><td>Customers save their own checkpoints</td><td>Independent witness co-signing</td></tr>
+  <tr><td>Performance</td><td>Writes and listing are fast; proofs load the full log</td><td>Stored tree nodes for O(log n) proofs</td></tr>
+  <tr><td>Deployment</td><td>Runs locally against PostgreSQL</td><td>Hosted, multi-region deployment</td></tr>
+  <tr><td>SDK</td><td>TypeScript, run from source</td><td>Packaged on npm; Python SDK</td></tr>
+  <tr><td>Billing</td><td>Plans changed by the operator script</td><td>Payments and invoicing</td></tr>
+  <tr><td>Accounts</td><td>One owner per log</td><td>Team members and roles</td></tr>
+  <tr><td>Export</td><td>On request; API returns up to 200 entries per call</td><td>Self-serve full export</td></tr>
+  <tr><td>Compliance</td><td>No certifications</td><td>SOC 2 readiness</td></tr>
+</table>
+
+</body>
+</html>
