@@ -1,12 +1,38 @@
-import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto";
+/**
+ * VeriFeed core: tamper-evident decision log.
+ *
+ * - Entries are committed with SHA-256 over canonical JSON (sorted keys).
+ * - Entries are chained (prev_hash = previous entry's commitment).
+ * - Commitments are leaves of an RFC 9162 (Certificate Transparency v2)
+ *   Merkle tree: leaf = H(0x00 || data), node = H(0x01 || left || right).
+ * - Signed checkpoints commit to (origin, tree_size, root_hash) with Ed25519.
+ * - Receipts bundle an entry + inclusion proof + signed checkpoint, so anyone
+ *   holding the log's public key can verify them offline.
+ */
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign,
+  verify,
+  type KeyObject,
+} from "node:crypto";
+
+// ---------------------------------------------------------------------------
+// Schema
+// ---------------------------------------------------------------------------
 
 export enum ActionType {
   AIModeration = "AIModeration",
+  AIDecision = "AIDecision",
+  AgentAction = "AgentAction",
   AdminRemovePost = "AdminRemovePost",
   AdminMarkFalse = "AdminMarkFalse",
   AdminIssueWarning = "AdminIssueWarning",
   AdminIssueMute = "AdminIssueMute",
   AdminSuspend = "AdminSuspend",
+  HumanOverride = "HumanOverride",
   PostCreated = "PostCreated",
   PostCorrected = "PostCorrected",
   SourceVote = "SourceVote",
@@ -14,289 +40,409 @@ export enum ActionType {
 
 export enum ActorType {
   AI = "AI",
+  Agent = "Agent",
   AdminPanel = "AdminPanel",
+  Human = "Human",
 }
 
-export interface AdminSignature {
-  admin_id: string;
-  signature_hex: string;
-}
-
-export interface CheckpointSignature {
-  ed25519_public_key: string;
-  ed25519_sig: string;
-  mldsa44_sig: string;
-}
+export const ACTION_TYPES: readonly string[] = Object.values(ActionType);
+export const ACTOR_TYPES: readonly string[] = Object.values(ActorType);
 
 export interface LogEntry {
   entry_id: string;
   timestamp: string;
   action_type: ActionType | string;
-  content_commitment: string;
-  policy_reason?: string | null;
   actor_type: ActorType | string;
-  model_version?: string | null;
-  admin_signatures: AdminSignature[];
+  policy_reason: string | null;
+  model_version: string | null;
+  /** Optional opaque reference to the subject (e.g. a salted hash of a post id). Never raw personal data. */
+  subject_ref: string | null;
   prev_hash: string;
+  content_commitment: string;
 }
 
-export type TransparencyLogErrorCode =
-  | "InvalidSignature"
-  | "MerkleError"
-  | "SerdeError";
+export type UnsignedEntry = Omit<LogEntry, "content_commitment" | "prev_hash">;
 
-export class TransparencyLogError extends Error {
-  readonly code: TransparencyLogErrorCode;
+export interface SignedCheckpoint {
+  origin: string;
+  tree_size: number;
+  root_hash: string;
+  key_id: string;
+  public_key: string; // base64, raw 32-byte Ed25519
+  signature: string; // base64, 64 bytes
+}
 
-  constructor(code: TransparencyLogErrorCode, message?: string) {
-    super(message ?? code);
-    this.name = "TransparencyLogError";
-    this.code = code;
+export interface Receipt {
+  version: "verifeed.receipt.v1";
+  entry: LogEntry;
+  leaf_index: number;
+  inclusion_proof: string[];
+  checkpoint: SignedCheckpoint;
+}
+
+export class VeriFeedError extends Error {
+  constructor(
+    readonly code: "InvalidInput" | "InvalidSignature" | "MerkleError",
+    message: string
+  ) {
+    super(message);
+    this.name = "VeriFeedError";
   }
 }
 
-export function genesis_hash(): string {
-  return "0".repeat(64);
+// ---------------------------------------------------------------------------
+// Hashing helpers
+// ---------------------------------------------------------------------------
+
+export const GENESIS_HASH = "0".repeat(64);
+const HEX64 = /^[0-9a-f]{64}$/;
+
+function sha256(...parts: Buffer[]): Buffer {
+  const h = createHash("sha256");
+  for (const p of parts) h.update(p);
+  return h.digest();
 }
 
-function sha256Hex(input: string): string {
-  return createHash("sha256").update(input, "utf8").digest("hex");
-}
-
-export function compute_content_commitment(entry: LogEntry): string {
-  return sha256Hex(JSON.stringify(entry));
-}
-
-export class TransparencyLog {
-  private entries: LogEntry[] = [];
-  private merkleRootCache: string | null = null;
-  private treeSizeCache: number | null = null;
-
-  append(entry: LogEntry): string {
-    const prevHash =
-      this.entries.length === 0
-        ? genesis_hash()
-        : this.entries[this.entries.length - 1].content_commitment;
-
-    const normalized: LogEntry = {
-      entry_id: entry.entry_id,
-      timestamp: entry.timestamp,
-      action_type: entry.action_type,
-      content_commitment: entry.content_commitment || "",
-      policy_reason: entry.policy_reason ?? null,
-      actor_type: entry.actor_type,
-      model_version: entry.model_version ?? null,
-      admin_signatures: entry.admin_signatures ?? [],
-      prev_hash: prevHash,
-    };
-
-    const commitment = compute_content_commitment(normalized);
-    normalized.content_commitment = commitment;
-
-    this.entries.push(normalized);
-    this.merkleRootCache = null;
-    this.treeSizeCache = null;
-
-    return commitment;
-  }
-
-  rebuild_merkle_root(): string {
-    if (this.entries.length === 0) {
-      return genesis_hash();
+/** Canonical JSON: object keys sorted recursively, no whitespace. */
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    if (typeof value === "number" && !Number.isFinite(value)) {
+      throw new VeriFeedError("InvalidInput", "Non-finite number");
     }
+    return JSON.stringify(value ?? null);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
+}
 
-    let layer = this.entries.map((entry) => entry.content_commitment);
+/** Commitment over every field except content_commitment itself. */
+export function computeCommitment(entry: Omit<LogEntry, "content_commitment">): string {
+  const body = {
+    entry_id: entry.entry_id,
+    timestamp: entry.timestamp,
+    action_type: entry.action_type,
+    actor_type: entry.actor_type,
+    policy_reason: entry.policy_reason ?? null,
+    model_version: entry.model_version ?? null,
+    subject_ref: entry.subject_ref ?? null,
+    prev_hash: entry.prev_hash,
+  };
+  return sha256(Buffer.from(canonicalJson(body), "utf8")).toString("hex");
+}
 
-    while (layer.length > 1) {
-      if (layer.length % 2 === 1) {
-        layer.push(layer[layer.length - 1]);
+export function leafHash(commitmentHex: string): string {
+  return sha256(Buffer.from([0x00]), Buffer.from(commitmentHex, "hex")).toString("hex");
+}
+
+function nodeHash(leftHex: string, rightHex: string): string {
+  return sha256(Buffer.from([0x01]), Buffer.from(leftHex, "hex"), Buffer.from(rightHex, "hex")).toString("hex");
+}
+
+/** Largest power of two strictly less than n (n >= 2). */
+function splitPoint(n: number): number {
+  let k = 1;
+  while (k * 2 < n) k *= 2;
+  return k;
+}
+
+// ---------------------------------------------------------------------------
+// RFC 9162 Merkle tree over leaf hashes
+// ---------------------------------------------------------------------------
+
+/** Merkle Tree Hash over already-hashed leaves. */
+export function merkleRoot(leafHashes: readonly string[]): string {
+  const n = leafHashes.length;
+  if (n === 0) return sha256().toString("hex");
+  if (n === 1) return leafHashes[0];
+  const k = splitPoint(n);
+  return nodeHash(merkleRoot(leafHashes.slice(0, k)), merkleRoot(leafHashes.slice(k)));
+}
+
+export function inclusionProof(index: number, leafHashes: readonly string[]): string[] {
+  const n = leafHashes.length;
+  if (!Number.isInteger(index) || index < 0 || index >= n) {
+    throw new VeriFeedError("MerkleError", `Leaf index ${index} out of range for tree size ${n}`);
+  }
+  if (n === 1) return [];
+  const k = splitPoint(n);
+  return index < k
+    ? [...inclusionProof(index, leafHashes.slice(0, k)), merkleRoot(leafHashes.slice(k))]
+    : [...inclusionProof(index - k, leafHashes.slice(k)), merkleRoot(leafHashes.slice(0, k))];
+}
+
+/** RFC 9162 §2.1.3.2 */
+export function verifyInclusion(
+  leaf: string,
+  index: number,
+  treeSize: number,
+  proof: readonly string[],
+  root: string
+): boolean {
+  if (!Number.isInteger(index) || !Number.isInteger(treeSize) || index < 0 || index >= treeSize) return false;
+  if (!Array.isArray(proof) || !proof.every((p) => typeof p === "string" && HEX64.test(p))) return false;
+  let fn = index;
+  let sn = treeSize - 1;
+  let r = leaf;
+  for (const p of proof) {
+    if (sn === 0) return false;
+    if (fn % 2 === 1 || fn === sn) {
+      r = nodeHash(p, r);
+      while (fn % 2 === 0 && fn !== 0) {
+        fn = Math.floor(fn / 2);
+        sn = Math.floor(sn / 2);
       }
-      const nextLayer: string[] = [];
-      for (let i = 0; i < layer.length; i += 2) {
-        nextLayer.push(sha256Hex(layer[i] + layer[i + 1]));
-      }
-      layer = nextLayer;
+    } else {
+      r = nodeHash(r, p);
     }
-
-    const root = layer[0];
-    this.merkleRootCache = root;
-    this.treeSizeCache = this.entries.length;
-    return root;
+    fn = Math.floor(fn / 2);
+    sn = Math.floor(sn / 2);
   }
-
-  merkle_root(): string {
-    return this.merkleRootCache ?? this.rebuild_merkle_root();
-  }
-
-  tree_size(): number {
-    return this.treeSizeCache ?? this.entries.length;
-  }
-
-  get_entries(): readonly LogEntry[] {
-    return this.entries;
-  }
-
-  inclusion_proof(index: number): string[] {
-    const size = this.tree_size();
-    if (index < 0 || index >= size) {
-      return [];
-    }
-
-    const proof: string[] = [];
-    let layer = this.entries.map((entry) => entry.content_commitment);
-
-    let targetSize = 1;
-    while (targetSize < layer.length) {
-      targetSize <<= 1;
-    }
-    if (layer.length < targetSize) {
-      layer.push(layer[layer.length - 1]);
-    }
-
-    let idx = index;
-    while (layer.length > 1) {
-      const siblingIdx = idx % 2 === 0 ? idx + 1 : idx - 1;
-      if (siblingIdx < layer.length) {
-        proof.push(layer[siblingIdx]);
-      }
-      idx = Math.floor(idx / 2);
-
-      const nextLayer: string[] = [];
-      for (let i = 0; i < layer.length; i += 2) {
-        const left = layer[i];
-        const right = layer[i + 1] ?? layer[i];
-        nextLayer.push(sha256Hex(left + right));
-      }
-      layer = nextLayer;
-    }
-
-    return proof;
-  }
-
-  verify_inclusion_proof(
-    index: number,
-    proof: string[],
-    expected_root: string
-  ): boolean {
-    if (proof.length === 0 && this.tree_size() <= 1) {
-      return this.tree_size() === 1 && index === 0;
-    }
-
-    let currentHash = this.entries[index]?.content_commitment ?? "";
-    let idx = index;
-    let size = this.tree_size();
-    let proofIndex = 0;
-
-    while (size > 1) {
-      const siblingHash = proof[proofIndex] ?? currentHash;
-      proofIndex += 1;
-
-      const left = idx % 2 === 0 ? currentHash : siblingHash;
-      const right = idx % 2 === 0 ? siblingHash : currentHash;
-      currentHash = sha256Hex(left + right);
-
-      idx = Math.floor(idx / 2);
-      size = Math.floor((size + 1) / 2);
-    }
-
-    return currentHash === expected_root;
-  }
+  return sn === 0 && r === root;
 }
+
+function subproof(m: number, leaves: readonly string[], complete: boolean): string[] {
+  const n = leaves.length;
+  if (m === n) return complete ? [] : [merkleRoot(leaves)];
+  const k = splitPoint(n);
+  return m <= k
+    ? [...subproof(m, leaves.slice(0, k), complete), merkleRoot(leaves.slice(k))]
+    : [...subproof(m - k, leaves.slice(k), false), merkleRoot(leaves.slice(0, k))];
+}
+
+/** Proof that the tree of size m is a prefix of the tree of size leafHashes.length. */
+export function consistencyProof(m: number, leafHashes: readonly string[]): string[] {
+  const n = leafHashes.length;
+  if (!Number.isInteger(m) || m < 1 || m > n) {
+    throw new VeriFeedError("MerkleError", `Invalid consistency range ${m}..${n}`);
+  }
+  return m === n ? [] : subproof(m, leafHashes, true);
+}
+
+/** RFC 9162 §2.1.4.2 */
+export function verifyConsistency(
+  firstSize: number,
+  secondSize: number,
+  firstRoot: string,
+  secondRoot: string,
+  proof: readonly string[]
+): boolean {
+  if (!Number.isInteger(firstSize) || !Number.isInteger(secondSize)) return false;
+  if (firstSize < 1 || firstSize > secondSize) return false;
+  if (firstSize === secondSize) return proof.length === 0 && firstRoot === secondRoot;
+  if (proof.length === 0 || !proof.every((p) => typeof p === "string" && HEX64.test(p))) return false;
+
+  const path = [...proof];
+  if ((firstSize & (firstSize - 1)) === 0) path.unshift(firstRoot);
+
+  let fn = firstSize - 1;
+  let sn = secondSize - 1;
+  while (fn % 2 === 1) {
+    fn = Math.floor(fn / 2);
+    sn = Math.floor(sn / 2);
+  }
+  let fr = path[0];
+  let sr = path[0];
+  for (const c of path.slice(1)) {
+    if (sn === 0) return false;
+    if (fn % 2 === 1 || fn === sn) {
+      fr = nodeHash(c, fr);
+      sr = nodeHash(c, sr);
+      while (fn % 2 === 0 && fn !== 0) {
+        fn = Math.floor(fn / 2);
+        sn = Math.floor(sn / 2);
+      }
+    } else {
+      sr = nodeHash(sr, c);
+    }
+    fn = Math.floor(fn / 2);
+    sn = Math.floor(sn / 2);
+  }
+  return sn === 0 && fr === firstRoot && sr === secondRoot;
+}
+
+// ---------------------------------------------------------------------------
+// Checkpoint signing (Ed25519)
+// ---------------------------------------------------------------------------
 
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
 
+export function checkpointMessage(origin: string, treeSize: number, rootHash: string): Buffer {
+  return Buffer.from(`verifeed.checkpoint.v1\n${origin}\n${treeSize}\n${rootHash}\n`, "utf8");
+}
+
+export function keyIdFor(publicKeyB64: string): string {
+  return sha256(Buffer.from(publicKeyB64, "base64")).subarray(0, 8).toString("hex");
+}
+
 export class CheckpointSigner {
   private readonly privateKey: KeyObject;
-  private readonly publicKeyRaw: Buffer;
+  readonly publicKey: string;
+  readonly keyId: string;
 
+  /** seed: 32 raw bytes. Omit only in tests (random throwaway key). */
   constructor(seed?: Uint8Array) {
     if (seed) {
-      if (seed.length !== 32) {
-        throw new TransparencyLogError(
-          "InvalidSignature",
-          "Ed25519 seed must be 32 bytes"
-        );
-      }
-      const pkcs8 = Buffer.concat([ED25519_PKCS8_PREFIX, Buffer.from(seed)]);
+      if (seed.length !== 32) throw new VeriFeedError("InvalidInput", "Ed25519 seed must be 32 bytes");
       this.privateKey = createPrivateKey({
-        key: pkcs8,
+        key: Buffer.concat([ED25519_PKCS8_PREFIX, Buffer.from(seed)]),
         format: "der",
         type: "pkcs8",
       });
-      const publicKey = createPublicKey(this.privateKey);
-      const spki = publicKey.export({ format: "der", type: "spki" });
-      this.publicKeyRaw = Buffer.from(spki.subarray(-32));
-      return;
+    } else {
+      this.privateKey = generateKeyPairSync("ed25519").privateKey;
     }
-
-    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-    this.privateKey = privateKey;
-    const spki = publicKey.export({ format: "der", type: "spki" });
-    this.publicKeyRaw = Buffer.from(spki.subarray(-32));
+    const spki = createPublicKey(this.privateKey).export({ format: "der", type: "spki" });
+    this.publicKey = Buffer.from(spki.subarray(-32)).toString("base64");
+    this.keyId = keyIdFor(this.publicKey);
   }
 
-  sign_checkpoint(merkle_root: string): CheckpointSignature {
-    const signature = sign(null, Buffer.from(merkle_root, "utf8"), this.privateKey);
+  signCheckpoint(origin: string, treeSize: number, rootHash: string): SignedCheckpoint {
+    const signature = sign(null, checkpointMessage(origin, treeSize, rootHash), this.privateKey);
     return {
-      ed25519_public_key: this.publicKeyRaw.toString("base64"),
-      ed25519_sig: signature.toString("base64"),
-      mldsa44_sig: "",
+      origin,
+      tree_size: treeSize,
+      root_hash: rootHash,
+      key_id: this.keyId,
+      public_key: this.publicKey,
+      signature: signature.toString("base64"),
     };
   }
+}
 
-  static verify_checkpoint_sig(
-    merkle_root: string,
-    sig: CheckpointSignature
-  ): boolean {
-    try {
-      const pkBytes = Buffer.from(sig.ed25519_public_key, "base64");
-      const sigBytes = Buffer.from(sig.ed25519_sig, "base64");
-      if (pkBytes.length !== 32 || sigBytes.length !== 64) {
-        return false;
-      }
-
-      const spki = Buffer.concat([ED25519_SPKI_PREFIX, pkBytes]);
-      const publicKey = createPublicKey({
-        key: spki,
-        format: "der",
-        type: "spki",
-      });
-
-      return verify(
-        null,
-        Buffer.from(merkle_root, "utf8"),
-        publicKey,
-        sigBytes
-      );
-    } catch {
-      return false;
-    }
+/**
+ * Verifies a checkpoint signature AND that it was made by a trusted key.
+ * A valid signature from an unknown key is rejected.
+ */
+export function verifyCheckpoint(cp: SignedCheckpoint, trustedPublicKeys: readonly string[]): boolean {
+  try {
+    if (!cp || typeof cp.public_key !== "string" || typeof cp.signature !== "string") return false;
+    if (typeof cp.origin !== "string" || typeof cp.root_hash !== "string") return false;
+    if (!trustedPublicKeys.includes(cp.public_key)) return false;
+    if (!Number.isInteger(cp.tree_size) || cp.tree_size < 0 || !HEX64.test(cp.root_hash)) return false;
+    const pk = Buffer.from(cp.public_key, "base64");
+    const sig = Buffer.from(cp.signature, "base64");
+    if (pk.length !== 32 || sig.length !== 64) return false;
+    const key = createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, pk]), format: "der", type: "spki" });
+    return verify(null, checkpointMessage(cp.origin, cp.tree_size, cp.root_hash), key, sig);
+  } catch {
+    return false;
   }
 }
 
-export function verify_checkpoint_sig(
-  merkle_root: string,
-  sig: CheckpointSignature
-): boolean {
-  return CheckpointSigner.verify_checkpoint_sig(merkle_root, sig);
+// ---------------------------------------------------------------------------
+// Receipts
+// ---------------------------------------------------------------------------
+
+export interface ReceiptCheck {
+  verified: boolean;
+  checks: {
+    commitment_valid: boolean;
+    inclusion_valid: boolean;
+    checkpoint_signature_valid: boolean;
+  };
+  recomputed_commitment: string | null;
 }
 
-export function verify_entry_checkpoint(
-  log: TransparencyLog,
-  _entry_index: number,
-  checkpoint_root: string,
-  checkpoint_sig: CheckpointSignature
-): void {
-  const root = log.merkle_root();
-  if (root !== checkpoint_root) {
-    throw new TransparencyLogError(
-      "MerkleError",
-      `Merkle root mismatch: expected ${checkpoint_root}, got ${root}`
+/** Fully offline verification of a receipt against trusted log keys. */
+export function verifyReceipt(receipt: Receipt, trustedPublicKeys: readonly string[]): ReceiptCheck {
+  let recomputed: string | null = null;
+  let commitmentValid = false;
+  let inclusionValid = false;
+  try {
+    recomputed = computeCommitment(receipt.entry);
+    commitmentValid = recomputed === receipt.entry.content_commitment;
+    inclusionValid = verifyInclusion(
+      leafHash(receipt.entry.content_commitment),
+      receipt.leaf_index,
+      receipt.checkpoint.tree_size,
+      receipt.inclusion_proof ?? [],
+      receipt.checkpoint.root_hash
     );
+  } catch {
+    // malformed receipt -> checks stay false
+  }
+  const sigValid = verifyCheckpoint(receipt?.checkpoint, trustedPublicKeys);
+  return {
+    verified: commitmentValid && inclusionValid && sigValid,
+    checks: {
+      commitment_valid: commitmentValid,
+      inclusion_valid: inclusionValid,
+      checkpoint_signature_valid: sigValid,
+    },
+    recomputed_commitment: recomputed,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// In-memory log (used by tests and by the server after loading entries)
+// ---------------------------------------------------------------------------
+
+export class TransparencyLog {
+  private readonly entries: LogEntry[] = [];
+  private readonly leaves: string[] = [];
+
+  constructor(existing: readonly LogEntry[] = []) {
+    for (const e of existing) this.load(e);
   }
 
-  if (!CheckpointSigner.verify_checkpoint_sig(checkpoint_root, checkpoint_sig)) {
-    throw new TransparencyLogError("InvalidSignature", "Invalid signature");
+  /** Re-add a stored entry, checking chain and commitment integrity. */
+  load(entry: LogEntry): void {
+    if (entry.prev_hash !== this.lastCommitment()) {
+      throw new VeriFeedError("MerkleError", `Chain broken at ${entry.entry_id}`);
+    }
+    if (computeCommitment(entry) !== entry.content_commitment) {
+      throw new VeriFeedError("MerkleError", `Commitment mismatch at ${entry.entry_id}`);
+    }
+    this.entries.push(entry);
+    this.leaves.push(leafHash(entry.content_commitment));
+  }
+
+  /** Create and append a new entry; returns it with prev_hash and commitment filled in. */
+  append(input: UnsignedEntry): LogEntry {
+    const base = {
+      entry_id: input.entry_id,
+      timestamp: input.timestamp,
+      action_type: input.action_type,
+      actor_type: input.actor_type,
+      policy_reason: input.policy_reason ?? null,
+      model_version: input.model_version ?? null,
+      subject_ref: input.subject_ref ?? null,
+      prev_hash: this.lastCommitment(),
+    };
+    const entry: LogEntry = { ...base, content_commitment: computeCommitment(base) };
+    this.entries.push(entry);
+    this.leaves.push(leafHash(entry.content_commitment));
+    return entry;
+  }
+
+  lastCommitment(): string {
+    return this.entries.length ? this.entries[this.entries.length - 1].content_commitment : GENESIS_HASH;
+  }
+
+  size(): number {
+    return this.entries.length;
+  }
+
+  root(size = this.leaves.length): string {
+    return merkleRoot(this.leaves.slice(0, size));
+  }
+
+  getEntries(): readonly LogEntry[] {
+    return this.entries;
+  }
+
+  inclusionProof(index: number, size = this.leaves.length): string[] {
+    return inclusionProof(index, this.leaves.slice(0, size));
+  }
+
+  consistencyProof(fromSize: number, toSize = this.leaves.length): string[] {
+    return consistencyProof(fromSize, this.leaves.slice(0, toSize));
   }
 }

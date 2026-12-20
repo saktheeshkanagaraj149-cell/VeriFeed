@@ -6,7 +6,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "test": "echo 'No tests yet'"
+    "test": "node --test --experimental-transform-types --no-warnings test/core-api.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
