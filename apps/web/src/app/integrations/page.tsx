@@ -63,7 +63,7 @@ export default function IntegrationsPage() {
           </p>
         </div>
         <div className="rule-col">
-          <h3>EU DSA Art. 17 &amp; 24a</h3>
+          <h3>EU DSA Art. 17 statements of reasons</h3>
           <p>
             Export structured Statement-of-Reasons payloads anchored directly to
             your signed Merkle root and Ed25519 checkpoint.

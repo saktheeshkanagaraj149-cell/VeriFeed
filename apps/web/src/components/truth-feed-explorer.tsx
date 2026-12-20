@@ -19,7 +19,6 @@ interface LogRecord {
   merkle_index: number;
   tree_size: number;
   merkle_root: string;
-  user_email: string | null;
 }
 
 interface LogApiPayload {
@@ -303,7 +302,6 @@ export function TruthFeedExplorer() {
                   <div className="feed-meta">
                     {rec.entry.entry_id} ·{" "}
                     {new Date(rec.entry.timestamp).toLocaleString()}
-                    {rec.user_email ? ` · ${rec.user_email}` : ""}
                   </div>
 
                   <div className="feed-hash">

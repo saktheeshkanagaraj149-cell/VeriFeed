@@ -1,52 +1,69 @@
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
+import { IS_BUILD_PHASE, requireEnv } from "@/lib/config";
+import { getPoolIfConfigured } from "@/lib/db";
 
-export const auth = betterAuth({
+function authSecret(): string {
+  // During `next build` route modules are imported without runtime secrets.
+  if (IS_BUILD_PHASE && !process.env.BETTER_AUTH_SECRET) return "build-phase-placeholder-not-used-at-runtime";
+  return requireEnv("BETTER_AUTH_SECRET");
+}
+
+const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
+export const authOptions = {
   appName: "VeriFeed",
-  secret:
-    process.env.BETTER_AUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    process.env.GOOGLE_CLIENT_SECRET ||
-    "verifeed-dev-only-secret-change-in-production",
-  baseURL: process.env.BETTER_AUTH_URL || {
-    allowedHosts: ["localhost:3000", "veri-feed.vercel.app", "*.vercel.app"],
-    fallback: "http://localhost:3000",
-    protocol: "auto",
+  secret: authSecret(),
+  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  trustedOrigins: ["http://localhost:3000", "https://veri-feed.vercel.app"],
+  database: getPoolIfConfigured(),
+  // Own table names so the shared database's existing `users` table is never touched.
+  user: { modelName: "vf_user" },
+  session: {
+    modelName: "vf_session",
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
-  trustedOrigins: [
-    "http://localhost:3000",
-    "https://veri-feed.vercel.app",
-    "https://*.vercel.app",
-  ],
+  account: { modelName: "vf_account" },
+  verification: { modelName: "vf_verification" },
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
+    minPasswordLength: 10,
   },
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-    },
-  },
-  session: {
-    cookieCache: {
-      enabled: true,
-      maxAge: 60 * 60 * 24 * 7,
-      strategy: "jwe",
-      refreshCache: true,
-    },
-  },
-  account: {
-    storeStateStrategy: "cookie",
-    storeAccountCookie: true,
-  },
-  user: {
-    additionalFields: {
-      name: { type: "string", required: false },
-      image: { type: "string", required: false },
-    },
-  },
+  socialProviders: googleConfigured
+    ? {
+        google: {
+          clientId: process.env.GOOGLE_CLIENT_ID as string,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+        },
+      }
+    : {},
   plugins: [nextCookies()],
-});
+} satisfies BetterAuthOptions;
+
+export const auth = betterAuth(authOptions);
+
+const globalForAuth = globalThis as unknown as { __vfAuthReady?: Promise<void> | null };
+
+/** Creates Better Auth's tables (vf_user, vf_session, ...) on first use. */
+export async function ensureAuthReady(): Promise<void> {
+  if (!globalForAuth.__vfAuthReady) {
+    globalForAuth.__vfAuthReady = (async () => {
+      const { getMigrations } = await import("better-auth/db/migration");
+      const { runMigrations } = await getMigrations(authOptions);
+      await runMigrations();
+    })().catch((err) => {
+      globalForAuth.__vfAuthReady = null;
+      throw err;
+    });
+  }
+  await globalForAuth.__vfAuthReady;
+}
+
+export async function getSessionUser(headers: Headers) {
+  await ensureAuthReady();
+  const session = await auth.api.getSession({ headers });
+  return session?.user ?? null;
+}
 
 export type { Session, User } from "better-auth";

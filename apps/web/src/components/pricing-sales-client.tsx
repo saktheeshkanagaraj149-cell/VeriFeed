@@ -50,9 +50,9 @@ const PLANS = [
       "For regulated platforms requiring KMS keys, multi-tenant isolation, and witness cosigning.",
     features: [
       "Unlimited ModReceipts & dedicated Merkle tenants",
-      "KMS-backed Ed25519 + NIST FIPS 204 ML-DSA-44",
+      "KMS-backed Ed25519 signing keys (post-quantum on roadmap)",
       "Independent C2SP witness cosigning",
-      "EU DSA Art. 17/24a audit packs & 99.95% SLA",
+      "Statement-of-reasons audit exports & 99.95% SLA",
     ],
     cta: "Contact sales",
     href: "#pilot-form",

@@ -12,7 +12,7 @@ const SAMPLE_RECEIPT = [
     key: "merkle_root",
     value: "8f3c1e7b09d4a26c5e1b8a440f92d3e71b2a09c44d8f20e17a33b6c9d104e21a",
   },
-  { key: "checkpoint_sig", value: "Ed25519 verified · ML-DSA-44 slot ready" },
+  { key: "checkpoint_sig", value: "Ed25519 verified against pinned log key" },
 ];
 
 const MILESTONES = [
@@ -46,7 +46,7 @@ const MILESTONES = [
     active: true,
     title: "EU DSA Exports & Pilot Onboarding",
     notes:
-      "One-click Art. 17 & 24a Statement-of-Reasons JSON bundles on /api/export/dsa and pilot sizing on /pricing.",
+      "Statement-of-reasons JSON exports (DSA Art. 17) on /api/export/dsa and pilot sizing on /pricing.",
   },
   {
     phase: "Phase 5",
@@ -54,7 +54,7 @@ const MILESTONES = [
     active: false,
     title: "HSM Key Management & Witness Cosigning",
     notes:
-      "Hardware-backed NIST FIPS 204 ML-DSA-44 envelopes and independent C2SP witness checkpoints.",
+      "KMS-held signing keys, independent witness co-signing, and post-quantum signatures (roadmap).",
   },
 ];
 

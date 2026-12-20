@@ -1,379 +1,328 @@
-import { createHash } from "node:crypto";
+import type { PoolClient } from "pg";
 import {
-  ActionType,
-  ActorType,
-  CheckpointSigner,
-  type CheckpointSignature,
-  type LogEntry,
+  ACTION_TYPES,
+  ACTOR_TYPES,
   TransparencyLog,
-  compute_content_commitment,
-  verify_checkpoint_sig,
+  verifyCheckpoint,
+  verifyConsistency,
+  verifyReceipt,
+  type LogEntry,
+  type Receipt,
+  type SignedCheckpoint,
 } from "@verifeed/core-api";
-import { withDb } from "@/lib/db";
+import { getSigner, logOrigin, trustedPublicKeys } from "@/lib/config";
+import { query, withTransaction } from "@/lib/db";
 
-export interface StoredReceiptRecord {
-  entry: LogEntry;
-  merkle_index: number;
-  tree_size: number;
-  merkle_root: string;
-  checkpoint_sig: CheckpointSignature;
-  user_email: string | null;
+export class InputError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400
+  ) {
+    super(message);
+    this.name = "InputError";
+  }
 }
 
-const globalForMemory = globalThis as unknown as {
-  __verifeedMemoryRecords?: StoredReceiptRecord[];
-  __verifeedSigner?: CheckpointSigner;
+type EntryRow = {
+  seq: string;
+  entry_id: string;
+  timestamp_iso: string;
+  action_type: string;
+  actor_type: string;
+  policy_reason: string | null;
+  model_version: string | null;
+  subject_ref: string | null;
+  prev_hash: string;
+  content_commitment: string;
 };
 
-export function getCheckpointSigner(): CheckpointSigner {
-  if (!globalForMemory.__verifeedSigner) {
-    const rawSecret =
-      process.env.CHECKPOINT_SIGNING_SEED ||
-      process.env.BETTER_AUTH_SECRET ||
-      process.env.AUTH_SECRET ||
-      "verifeed-dev-checkpoint-seed";
-    const seed = createHash("sha256").update(rawSecret, "utf8").digest();
-    globalForMemory.__verifeedSigner = new CheckpointSigner(seed);
-  }
-  return globalForMemory.__verifeedSigner;
+type CheckpointRow = {
+  tree_size: string;
+  origin: string;
+  root_hash: string;
+  key_id: string;
+  public_key: string;
+  signature: string;
+};
+
+const ENTRY_COLS =
+  "seq, entry_id, timestamp_iso, action_type, actor_type, policy_reason, model_version, subject_ref, prev_hash, content_commitment";
+
+function toEntry(r: EntryRow): LogEntry {
+  return {
+    entry_id: r.entry_id,
+    timestamp: r.timestamp_iso,
+    action_type: r.action_type,
+    actor_type: r.actor_type,
+    policy_reason: r.policy_reason,
+    model_version: r.model_version,
+    subject_ref: r.subject_ref,
+    prev_hash: r.prev_hash,
+    content_commitment: r.content_commitment,
+  };
 }
 
-export function getSignerPublicKey(): string {
-  const signer = getCheckpointSigner();
-  return signer.sign_checkpoint("key-probe").ed25519_public_key;
+function toCheckpoint(r: CheckpointRow): SignedCheckpoint {
+  return {
+    origin: r.origin,
+    tree_size: Number(r.tree_size),
+    root_hash: r.root_hash,
+    key_id: r.key_id,
+    public_key: r.public_key,
+    signature: r.signature,
+  };
 }
 
-function getMemoryRecords(): StoredReceiptRecord[] {
-  if (!globalForMemory.__verifeedMemoryRecords) {
-    globalForMemory.__verifeedMemoryRecords = [];
-  }
-  return globalForMemory.__verifeedMemoryRecords;
-}
+type Runner = Pick<PoolClient, "query">;
 
-function buildLogFromRecords(records: StoredReceiptRecord[]): TransparencyLog {
-  const log = new TransparencyLog();
-  for (const record of records) {
-    log.append({
-      entry_id: record.entry.entry_id,
-      timestamp: record.entry.timestamp,
-      action_type: record.entry.action_type,
-      content_commitment: "",
-      policy_reason: record.entry.policy_reason ?? null,
-      actor_type: record.entry.actor_type,
-      model_version: record.entry.model_version ?? null,
-      admin_signatures: record.entry.admin_signatures ?? [],
-      prev_hash: "",
-    });
-  }
-  return log;
-}
-
-async function loadAllRecords(): Promise<{
-  records: StoredReceiptRecord[];
-  persistence: "postgres" | "memory";
-}> {
-  const dbRes = await withDb(async (pool) => {
-    const result = await pool.query<{
-      entry_id: string;
-      merkle_index: number;
-      tree_size: number;
-      timestamp_iso: string;
-      action_type: string;
-      actor_type: string;
-      policy_reason: string | null;
-      model_version: string | null;
-      content_commitment: string;
-      prev_hash: string;
-      merkle_root: string;
-      admin_signatures: LogEntry["admin_signatures"];
-      checkpoint_sig: CheckpointSignature;
-      user_email: string | null;
-    }>(`
-      select
-        entry_id,
-        merkle_index,
-        tree_size,
-        timestamp_iso,
-        action_type,
-        actor_type,
-        policy_reason,
-        model_version,
-        content_commitment,
-        prev_hash,
-        merkle_root,
-        admin_signatures,
-        checkpoint_sig,
-        user_email
-      from public.modreceipt_entries
-      order by merkle_index asc, id asc
-    `);
-
-    return result.rows.map((row) => ({
-      entry: {
-        entry_id: row.entry_id,
-        timestamp: row.timestamp_iso,
-        action_type: row.action_type,
-        content_commitment: row.content_commitment,
-        policy_reason: row.policy_reason,
-        actor_type: row.actor_type,
-        model_version: row.model_version,
-        admin_signatures: Array.isArray(row.admin_signatures)
-          ? row.admin_signatures
-          : [],
-        prev_hash: row.prev_hash,
-      },
-      merkle_index: row.merkle_index,
-      tree_size: row.tree_size,
-      merkle_root: row.merkle_root,
-      checkpoint_sig: row.checkpoint_sig,
-      user_email: row.user_email,
-    }));
+async function loadLog(db?: Runner): Promise<TransparencyLog> {
+  const sql = `select ${ENTRY_COLS} from public.vf_log_entries order by seq asc`;
+  const res = db ? await db.query<EntryRow>(sql) : await query<EntryRow>(sql);
+  res.rows.forEach((r, i) => {
+    if (Number(r.seq) !== i) throw new Error(`Log has a gap at leaf ${i}`);
   });
-
-  if (dbRes.ok) {
-    return { records: dbRes.data, persistence: "postgres" };
-  }
-
-  return { records: [...getMemoryRecords()], persistence: "memory" };
+  // Re-verifies every commitment and the hash chain while loading.
+  return new TransparencyLog(res.rows.map(toEntry));
 }
 
-export async function getLogSnapshot(filters?: {
+async function getCheckpoint(treeSize: number): Promise<SignedCheckpoint | null> {
+  const res = await query<CheckpointRow>(
+    "select tree_size, origin, root_hash, key_id, public_key, signature from public.vf_checkpoints where tree_size = $1",
+    [treeSize]
+  );
+  return res.rows[0] ? toCheckpoint(res.rows[0]) : null;
+}
+
+async function latestCheckpoint(): Promise<SignedCheckpoint | null> {
+  const res = await query<CheckpointRow>(
+    "select tree_size, origin, root_hash, key_id, public_key, signature from public.vf_checkpoints order by tree_size desc limit 1"
+  );
+  return res.rows[0] ? toCheckpoint(res.rows[0]) : null;
+}
+
+// ---------------------------------------------------------------------------
+// Input validation
+// ---------------------------------------------------------------------------
+
+function optionalText(value: unknown, field: string, max: number): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") throw new InputError(`${field} must be a string`);
+  const v = value.trim();
+  if (v.length > max) throw new InputError(`${field} must be at most ${max} characters`);
+  return v || null;
+}
+
+export interface AppendInput {
+  entry_id?: unknown;
+  action_type?: unknown;
+  actor_type?: unknown;
+  policy_reason?: unknown;
+  model_version?: unknown;
+  subject_ref?: unknown;
+}
+
+function validate(input: AppendInput) {
+  const action_type = optionalText(input.action_type, "action_type", 64) ?? "AIDecision";
+  const actor_type = optionalText(input.actor_type, "actor_type", 64) ?? "AI";
+  if (!ACTION_TYPES.includes(action_type)) {
+    throw new InputError(`action_type must be one of: ${ACTION_TYPES.join(", ")}`);
+  }
+  if (!ACTOR_TYPES.includes(actor_type)) {
+    throw new InputError(`actor_type must be one of: ${ACTOR_TYPES.join(", ")}`);
+  }
+  const entry_id = optionalText(input.entry_id, "entry_id", 128) ?? crypto.randomUUID();
+  if (!/^[A-Za-z0-9._:-]+$/.test(entry_id)) {
+    throw new InputError("entry_id may only contain letters, digits, '.', '_', ':' and '-'");
+  }
+  return {
+    entry_id,
+    action_type,
+    actor_type,
+    policy_reason: optionalText(input.policy_reason, "policy_reason", 2000),
+    model_version: optionalText(input.model_version, "model_version", 200),
+    subject_ref: optionalText(input.subject_ref, "subject_ref", 200),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Public operations
+// ---------------------------------------------------------------------------
+
+/** Append one entry atomically and return its signed receipt. */
+export async function appendEntry(input: AppendInput, submittedBy: string | null): Promise<Receipt> {
+  const fields = validate(input);
+  const signer = getSigner();
+  const origin = logOrigin();
+
+  return withTransaction(async (client) => {
+    // Serialise appends: one writer at a time across all server instances.
+    await client.query("select pg_advisory_xact_lock(hashtext('vf_log_append'))");
+
+    const dup = await client.query("select 1 from public.vf_log_entries where entry_id = $1", [fields.entry_id]);
+    if (dup.rowCount) throw new InputError(`entry_id ${fields.entry_id} already exists`, 409);
+
+    const log = await loadLog(client);
+    const entry = log.append({ ...fields, timestamp: new Date().toISOString() });
+    const index = log.size() - 1;
+    const checkpoint = signer.signCheckpoint(origin, log.size(), log.root());
+
+    await client.query(
+      `insert into public.vf_log_entries (seq, entry_id, timestamp_iso, action_type, actor_type, policy_reason,
+         model_version, subject_ref, prev_hash, content_commitment, submitted_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [
+        index,
+        entry.entry_id,
+        entry.timestamp,
+        entry.action_type,
+        entry.actor_type,
+        entry.policy_reason,
+        entry.model_version,
+        entry.subject_ref,
+        entry.prev_hash,
+        entry.content_commitment,
+        submittedBy,
+      ]
+    );
+    await client.query(
+      `insert into public.vf_checkpoints (tree_size, origin, root_hash, key_id, public_key, signature)
+       values ($1,$2,$3,$4,$5,$6)`,
+      [checkpoint.tree_size, checkpoint.origin, checkpoint.root_hash, checkpoint.key_id, checkpoint.public_key, checkpoint.signature]
+    );
+
+    return {
+      version: "verifeed.receipt.v1",
+      entry,
+      leaf_index: index,
+      inclusion_proof: log.inclusionProof(index),
+      checkpoint,
+    } satisfies Receipt;
+  });
+}
+
+export async function getLogSnapshot(filters: {
   action_type?: string | null;
   actor_type?: string | null;
   q?: string | null;
   limit?: number;
 }) {
-  const { records, persistence } = await loadAllRecords();
-  const log = buildLogFromRecords(records);
-  const merkleRoot = log.merkle_root();
-  const treeSize = log.tree_size();
+  const log = await loadLog();
+  const latest = await latestCheckpoint();
+  const entries = log.getEntries();
 
-  const actionFilter = filters?.action_type?.trim() || "";
-  const actorFilter = filters?.actor_type?.trim() || "";
-  const search = filters?.q?.trim().toLowerCase() || "";
-  const limit = Math.min(Math.max(filters?.limit ?? 50, 1), 200);
+  const action = filters.action_type?.trim() || "";
+  const actor = filters.actor_type?.trim() || "";
+  const search = filters.q?.trim().toLowerCase() || "";
+  const limit = Math.min(Math.max(filters.limit ?? 50, 1), 200);
 
-  let filtered = records;
-  if (actionFilter) {
-    filtered = filtered.filter((r) => r.entry.action_type === actionFilter);
-  }
-  if (actorFilter) {
-    filtered = filtered.filter((r) => r.entry.actor_type === actorFilter);
-  }
-  if (search) {
-    filtered = filtered.filter((r) => {
-      const haystack = [
-        r.entry.entry_id,
-        r.entry.action_type,
-        r.entry.actor_type,
-        r.entry.policy_reason || "",
-        r.entry.model_version || "",
-        r.user_email || "",
-        r.entry.content_commitment,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(search);
-    });
-  }
-
-  const sliced = [...filtered].reverse().slice(0, limit);
+  const matching = entries
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => !action || entry.action_type === action)
+    .filter(({ entry }) => !actor || entry.actor_type === actor)
+    .filter(({ entry }) =>
+      !search
+        ? true
+        : [entry.entry_id, entry.action_type, entry.actor_type, entry.policy_reason ?? "", entry.model_version ?? "", entry.content_commitment]
+            .join(" ")
+            .toLowerCase()
+            .includes(search)
+    );
 
   return {
-    persistence,
-    tree_size: treeSize,
-    merkle_root: merkleRoot,
-    public_key: getSignerPublicKey(),
-    total_matching: filtered.length,
-    records: sliced,
-    entries: sliced.map((r) => r.entry),
+    tree_size: log.size(),
+    merkle_root: log.root(),
+    checkpoint: latest,
+    public_key: getSigner().publicKey,
+    total_matching: matching.length,
+    records: matching
+      .reverse()
+      .slice(0, limit)
+      .map(({ entry, index }) => ({ entry, merkle_index: index })),
   };
 }
 
-export async function appendLogEntry(
-  input: {
-    entry_id?: string;
-    action_type?: string;
-    actor_type?: string;
-    policy_reason?: string | null;
-    model_version?: string | null;
-    admin_signatures?: LogEntry["admin_signatures"];
-  },
-  userEmail: string | null
-): Promise<{
-  record: StoredReceiptRecord;
-  persistence: "postgres" | "memory";
-}> {
-  const { records, persistence } = await loadAllRecords();
-  const log = buildLogFromRecords(records);
-  const signer = getCheckpointSigner();
+/** Receipt for an entry plus proof that the log has only grown since. */
+export async function getEntryProof(entryId: string) {
+  const log = await loadLog();
+  const index = log.getEntries().findIndex((e) => e.entry_id === entryId);
+  if (index === -1) return null;
 
-  const entry: LogEntry = {
-    entry_id: input.entry_id?.trim() || crypto.randomUUID(),
-    timestamp: new Date().toISOString(),
-    action_type: input.action_type?.trim() || ActionType.PostCreated,
-    content_commitment: "",
-    policy_reason: input.policy_reason?.trim() ? input.policy_reason.trim() : null,
-    actor_type: input.actor_type?.trim() || ActorType.AdminPanel,
-    model_version: input.model_version?.trim() ? input.model_version.trim() : null,
-    admin_signatures: Array.isArray(input.admin_signatures)
-      ? input.admin_signatures
-      : [],
-    prev_hash: "",
+  const size = index + 1;
+  const checkpoint = await getCheckpoint(size);
+  if (!checkpoint) throw new Error(`Missing checkpoint for tree size ${size}`);
+  const latest = await latestCheckpoint();
+
+  const receipt: Receipt = {
+    version: "verifeed.receipt.v1",
+    entry: log.getEntries()[index],
+    leaf_index: index,
+    inclusion_proof: log.inclusionProof(index, size),
+    checkpoint,
   };
+  return { receipt, ...(await checkAgainstLog(receipt, log, latest)) };
+}
 
-  const commitment = log.append(entry);
-  const allEntries = log.get_entries();
-  const appended = allEntries[allEntries.length - 1];
-  const merkleIndex = allEntries.length - 1;
-  const treeSize = log.tree_size();
-  const merkleRoot = log.merkle_root();
-  const checkpointSig = signer.sign_checkpoint(merkleRoot);
+/** Verify a receipt offline (trusted keys) and against the live log. */
+export async function verifyReceiptJson(receipt: Receipt) {
+  const log = await loadLog();
+  const latest = await latestCheckpoint();
+  return { receipt, ...(await checkAgainstLog(receipt, log, latest)) };
+}
 
-  const record: StoredReceiptRecord = {
-    entry: appended,
-    merkle_index: merkleIndex,
-    tree_size: treeSize,
-    merkle_root: merkleRoot,
-    checkpoint_sig: checkpointSig,
-    user_email: userEmail,
-  };
+async function checkAgainstLog(receipt: Receipt, log: TransparencyLog, latest: SignedCheckpoint | null) {
+  const keys = trustedPublicKeys();
+  const offline = verifyReceipt(receipt, keys);
 
-  if (persistence === "postgres") {
-    const insertRes = await withDb(async (pool) => {
-      await pool.query(
-        `
-        insert into public.modreceipt_entries (
-          entry_id,
-          merkle_index,
-          tree_size,
-          timestamp_iso,
-          action_type,
-          actor_type,
-          policy_reason,
-          model_version,
-          content_commitment,
-          prev_hash,
-          merkle_root,
-          admin_signatures,
-          checkpoint_sig,
-          user_email
-        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13::jsonb,$14)
-        `,
-        [
-          appended.entry_id,
-          merkleIndex,
-          treeSize,
-          appended.timestamp,
-          appended.action_type,
-          appended.actor_type,
-          appended.policy_reason ?? null,
-          appended.model_version ?? null,
-          commitment,
-          appended.prev_hash,
-          merkleRoot,
-          JSON.stringify(appended.admin_signatures),
-          JSON.stringify(checkpointSig),
-          userEmail,
-        ]
-      );
-    });
+  const stored = log.getEntries()[receipt.leaf_index];
+  const foundInLiveLog =
+    !!stored &&
+    stored.entry_id === receipt.entry?.entry_id &&
+    stored.content_commitment === receipt.entry?.content_commitment;
 
-    if (insertRes.ok) {
-      return { record, persistence: "postgres" };
+  // Consistency: the receipt's checkpoint must be a prefix of the latest signed checkpoint.
+  let consistent = false;
+  let consistencyProof: string[] = [];
+  if (offline.checks.checkpoint_signature_valid && latest && verifyCheckpoint(latest, keys)) {
+    const from = receipt.checkpoint.tree_size;
+    if (from >= 1 && from <= latest.tree_size && latest.tree_size === log.size()) {
+      consistencyProof = log.consistencyProof(from, latest.tree_size);
+      consistent = verifyConsistency(from, latest.tree_size, receipt.checkpoint.root_hash, latest.root_hash, consistencyProof);
     }
   }
 
-  getMemoryRecords().push(record);
-  return { record, persistence: "memory" };
-}
-
-export async function getEntryProof(entryId: string) {
-  const { records, persistence } = await loadAllRecords();
-  const idx = records.findIndex((r) => r.entry.entry_id === entryId);
-  if (idx === -1) {
-    return null;
-  }
-
-  const log = buildLogFromRecords(records);
-  const record = records[idx];
-  const currentRoot = log.merkle_root();
-  const currentSize = log.tree_size();
-  const proof = log.inclusion_proof(idx);
-  const inclusionValid = log.verify_inclusion_proof(idx, proof, currentRoot);
-  const checkpointValid = verify_checkpoint_sig(
-    record.merkle_root,
-    record.checkpoint_sig
-  );
-
-  const recomputedCommitment = compute_content_commitment({
-    entry_id: record.entry.entry_id,
-    timestamp: record.entry.timestamp,
-    action_type: record.entry.action_type,
-    content_commitment: "",
-    policy_reason: record.entry.policy_reason ?? null,
-    actor_type: record.entry.actor_type,
-    model_version: record.entry.model_version ?? null,
-    admin_signatures: record.entry.admin_signatures ?? [],
-    prev_hash: record.entry.prev_hash,
-  });
-
-  const commitmentValid = recomputedCommitment === record.entry.content_commitment;
-
   return {
-    persistence,
-    verified: inclusionValid && checkpointValid && commitmentValid,
+    verified: offline.verified && foundInLiveLog && consistent,
     checks: {
-      commitment_valid: commitmentValid,
-      inclusion_valid: inclusionValid,
-      checkpoint_sig_valid: checkpointValid,
+      commitment_valid: offline.checks.commitment_valid,
+      inclusion_valid: offline.checks.inclusion_valid,
+      checkpoint_sig_valid: offline.checks.checkpoint_signature_valid,
+      found_in_live_log: foundInLiveLog,
+      consistent_with_latest: consistent,
     },
-    entry: record.entry,
-    user_email: record.user_email,
-    merkle_index: idx,
-    entry_tree_size: record.tree_size,
-    entry_merkle_root: record.merkle_root,
-    current_tree_size: currentSize,
-    current_merkle_root: currentRoot,
-    inclusion_proof: proof,
-    checkpoint_sig: record.checkpoint_sig,
+    entry: receipt.entry,
+    merkle_index: receipt.leaf_index,
+    entry_tree_size: receipt.checkpoint?.tree_size,
+    entry_merkle_root: receipt.checkpoint?.root_hash,
+    inclusion_proof: receipt.inclusion_proof,
+    current_tree_size: latest?.tree_size ?? 0,
+    current_merkle_root: latest?.root_hash ?? null,
+    latest_checkpoint: latest,
+    consistency_proof: consistencyProof,
   };
 }
 
-export async function verifyExternalReceipt(payload: {
-  entry: LogEntry;
-  merkle_root: string;
-  checkpoint_sig: CheckpointSignature;
+export async function addLead(lead: {
+  lead_id: string;
+  name: string;
+  email: string;
+  company: string;
+  plan_tier: string;
+  monthly_volume: string;
+  use_case: string | null;
 }) {
-  const recomputedCommitment = compute_content_commitment({
-    entry_id: payload.entry.entry_id,
-    timestamp: payload.entry.timestamp,
-    action_type: payload.entry.action_type,
-    content_commitment: "",
-    policy_reason: payload.entry.policy_reason ?? null,
-    actor_type: payload.entry.actor_type,
-    model_version: payload.entry.model_version ?? null,
-    admin_signatures: payload.entry.admin_signatures ?? [],
-    prev_hash: payload.entry.prev_hash ?? "",
-  });
-
-  const commitmentValid =
-    recomputedCommitment === payload.entry.content_commitment;
-  const sigValid = verify_checkpoint_sig(
-    payload.merkle_root,
-    payload.checkpoint_sig
+  await query(
+    `insert into public.vf_sales_leads (lead_id, name, email, company, plan_tier, monthly_volume, use_case)
+     values ($1,$2,$3,$4,$5,$6,$7)`,
+    [lead.lead_id, lead.name, lead.email, lead.company, lead.plan_tier, lead.monthly_volume, lead.use_case]
   );
-  const proofInLiveLog = await getEntryProof(payload.entry.entry_id);
-
-  return {
-    verified: commitmentValid && sigValid,
-    checks: {
-      commitment_valid: commitmentValid,
-      checkpoint_sig_valid: sigValid,
-      found_in_live_log: Boolean(proofInLiveLog),
-      live_inclusion_valid: proofInLiveLog?.checks.inclusion_valid ?? false,
-    },
-    recomputed_commitment: recomputedCommitment,
-    live_proof: proofInLiveLog,
-  };
 }

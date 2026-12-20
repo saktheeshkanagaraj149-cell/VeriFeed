@@ -13,7 +13,7 @@ interface VerifyResponse {
     inclusion_valid?: boolean;
     checkpoint_sig_valid: boolean;
     found_in_live_log?: boolean;
-    live_inclusion_valid?: boolean;
+    consistent_with_latest?: boolean;
   };
   entry?: {
     entry_id: string;
@@ -25,18 +25,12 @@ interface VerifyResponse {
     content_commitment: string;
     prev_hash: string;
   };
-  user_email?: string | null;
   merkle_index?: number;
   entry_tree_size?: number;
   entry_merkle_root?: string;
   current_tree_size?: number;
   current_merkle_root?: string;
   inclusion_proof?: string[];
-  checkpoint_sig?: {
-    ed25519_public_key: string;
-    ed25519_sig: string;
-    mldsa44_sig: string;
-  };
   error?: string;
 }
 
@@ -190,7 +184,7 @@ export function VerifyReceiptClient() {
                 id="verify-json"
                 rows={8}
                 className="form-input"
-                placeholder='{"entry": {...}, "merkle_root": "...", "checkpoint_sig": {...}}'
+                placeholder='{"version": "verifeed.receipt.v1", "entry": {...}, "leaf_index": 0, "inclusion_proof": [...], "checkpoint": {...}}'
                 value={rawJson}
                 onChange={(e) => setRawJson(e.target.value)}
                 style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem" }}
@@ -241,7 +235,7 @@ export function VerifyReceiptClient() {
               style={{ fontWeight: 600 }}
             >
               {result.verified
-                ? "Verified: content commitment, Merkle proof, and Ed25519 signature match."
+                ? "Verified: commitment, Merkle proof, trusted Ed25519 signature, and log consistency all match."
                 : "Verification failed: at least one cryptographic check did not match."}
             </div>
 
@@ -262,11 +256,23 @@ export function VerifyReceiptClient() {
                   </div>
                 )}
                 <div className="ledger-row">
-                  <span className="ledger-key">Ed25519 checkpoint sig</span>
+                  <span className="ledger-key">Ed25519 checkpoint sig (trusted key)</span>
                   <span className="ledger-val">
                     {result.checks.checkpoint_sig_valid ? "PASS" : "FAIL"}
                   </span>
                 </div>
+                {typeof result.checks.found_in_live_log === "boolean" && (
+                  <div className="ledger-row">
+                    <span className="ledger-key">Present in live log</span>
+                    <span className="ledger-val">{result.checks.found_in_live_log ? "PASS" : "FAIL"}</span>
+                  </div>
+                )}
+                {typeof result.checks.consistent_with_latest === "boolean" && (
+                  <div className="ledger-row">
+                    <span className="ledger-key">Log only grew since (consistency)</span>
+                    <span className="ledger-val">{result.checks.consistent_with_latest ? "PASS" : "FAIL"}</span>
+                  </div>
+                )}
               </div>
             )}
 

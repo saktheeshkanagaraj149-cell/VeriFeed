@@ -36,7 +36,7 @@ export default function RootLayout({
           <div className="footer-inner">
             <span>VeriFeed · ModReceipt Platform</span>
             <span>
-              SHA-256 Merkle Log · Hybrid Ed25519 + ML-DSA-44 Checkpoints
+              RFC 9162 Merkle Log · Ed25519 Signed Checkpoints
             </span>
           </div>
         </footer>

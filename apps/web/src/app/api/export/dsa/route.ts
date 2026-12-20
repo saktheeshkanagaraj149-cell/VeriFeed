@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
-import { getCheckpointSigner, getLogSnapshot } from "@/lib/log-store";
+import { errorResponse } from "@/lib/http";
+import { getLogSnapshot } from "@/lib/log-store";
 
+/**
+ * Statement-of-reasons style export anchored to the latest signed checkpoint.
+ * Note: this is an audit aid, not the EU DSA Transparency Database submission format.
+ */
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -10,31 +15,23 @@ export async function GET(request: Request) {
       limit: 200,
     });
 
-    const signer = getCheckpointSigner();
-    const checkpointSignature = signer.sign_checkpoint(snapshot.merkle_root);
-
     const payload = {
-      schema: "verifeed.eu-dsa-transparency-export.v1",
-      regulation: "EU Digital Services Act (Art. 17 & Art. 24a Statement of Reasons)",
+      schema: "verifeed.statement-of-reasons-export.v1",
+      reference: "EU Digital Services Act Art. 17 (statement of reasons); see also Art. 24(5)",
       exported_at: new Date().toISOString(),
-      persistence: snapshot.persistence,
-      checkpoint: {
-        tree_size: snapshot.tree_size,
-        merkle_root: snapshot.merkle_root,
-        checkpoint_sig: checkpointSignature,
-      },
-      statements_of_reasons: snapshot.records.map((record) => ({
-        statement_id: record.entry.entry_id,
-        merkle_index: record.merkle_index,
-        timestamp: record.entry.timestamp,
-        decision_category: record.entry.action_type,
-        automated_decision_maker: record.entry.actor_type === "AI",
-        actor_type: record.entry.actor_type,
-        model_version: record.entry.model_version ?? null,
-        policy_reason: record.entry.policy_reason ?? "Not specified",
-        content_commitment_sha256: record.entry.content_commitment,
-        prev_hash: record.entry.prev_hash,
-        reviewer_ref: record.user_email ?? null,
+      checkpoint: snapshot.checkpoint,
+      statements_of_reasons: snapshot.records.map(({ entry, merkle_index }) => ({
+        statement_id: entry.entry_id,
+        merkle_index,
+        timestamp: entry.timestamp,
+        decision_category: entry.action_type,
+        automated_decision: entry.actor_type === "AI" || entry.actor_type === "Agent",
+        actor_type: entry.actor_type,
+        model_version: entry.model_version,
+        policy_reason: entry.policy_reason ?? "Not specified",
+        subject_ref: entry.subject_ref,
+        content_commitment_sha256: entry.content_commitment,
+        prev_hash: entry.prev_hash,
       })),
     };
 
@@ -42,17 +39,10 @@ export async function GET(request: Request) {
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="verifeed-dsa-export-tree-${snapshot.tree_size}.json"`,
+        "Content-Disposition": `attachment; filename="verifeed-sor-export-tree-${snapshot.tree_size}.json"`,
       },
     });
   } catch (error) {
-    console.error("Error generating DSA export:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : "Export failed",
-      },
-      { status: 500 }
-    );
+    return errorResponse(error, "Generating the export");
   }
 }

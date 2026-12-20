@@ -20,15 +20,15 @@ export interface LogSubmitResponse {
   tree_size?: number;
   user?: string;
   entry?: Record<string, unknown>;
-  checkpoint_sig?: {
-    ed25519_public_key: string;
-    ed25519_sig: string;
-    mldsa44_sig: string;
-  };
+  checkpoint?: Record<string, unknown>;
+  receipt?: Record<string, unknown>;
   error?: string;
 }
 
 const ACTION_TYPES = [
+  "AIDecision",
+  "AgentAction",
+  "HumanOverride",
   "PostCreated",
   "AIModeration",
   "AdminRemovePost",
@@ -40,7 +40,7 @@ const ACTION_TYPES = [
   "SourceVote",
 ];
 
-const ACTOR_TYPES = ["AdminPanel", "AI"];
+const ACTOR_TYPES = ["AI", "Agent", "Human", "AdminPanel"];
 
 const PRESETS: Array<{ label: string; data: LogEntryFormData }> = [
   {
@@ -105,21 +105,14 @@ export function TruthFeedForm({
   };
 
   const downloadReceipt = () => {
-    if (!result?.entry) return;
-    const bundle = {
-      entry: result.entry,
-      merkle_root: result.merkle_root,
-      tree_size: result.tree_size,
-      merkle_index: result.merkle_index,
-      checkpoint_sig: result.checkpoint_sig,
-    };
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+    if (!result?.receipt) return;
+    const blob = new Blob([JSON.stringify(result.receipt, null, 2)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `modreceipt-${result.entry_id}.json`;
+    a.download = `verifeed-receipt-${result.entry_id}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
