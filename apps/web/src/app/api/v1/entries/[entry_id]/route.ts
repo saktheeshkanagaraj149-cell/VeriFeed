@@ -13,7 +13,7 @@ export async function GET(request: Request, context: { params: Promise<{ entry_i
     const { entry_id } = await context.params;
     const proof = await getEntryProof(c.tenant, entry_id);
     if (!proof) throw new InputError(`No entry ${entry_id} in this log.`, 404);
-    return NextResponse.json({ success: true, log: c.tenant.slug, ...proof });
+    return NextResponse.json({ success: true, log: c.tenant.slug, ...proof }, { headers: c.headers });
   } catch (error) {
     return errorResponse(error, "Loading the entry");
   }

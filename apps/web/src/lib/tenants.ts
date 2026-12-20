@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { logOrigin } from "@/lib/config";
 import { query } from "@/lib/db";
 import { InputError } from "@/lib/errors";
+import { enforceRateLimit, incrementUsage, planFor } from "@/lib/limits";
 
 export interface Tenant {
   id: string;
@@ -9,6 +10,7 @@ export interface Tenant {
   name: string;
   owner_user_id: string | null;
   is_public: boolean;
+  plan: string;
 }
 
 export const API_SCOPES = ["append", "read"] as const;
@@ -21,7 +23,7 @@ export function originFor(tenant: Pick<Tenant, "id" | "slug">): string {
   return tenant.id === DEMO_TENANT_ID ? logOrigin() : `${logOrigin()}/${tenant.slug}`;
 }
 
-const TENANT_COLS = "id, slug, name, owner_user_id, is_public";
+const TENANT_COLS = "id, slug, name, owner_user_id, is_public, plan";
 
 export async function getTenantBySlug(slug: string): Promise<Tenant | null> {
   const res = await query<Tenant & Record<string, unknown>>(`select ${TENANT_COLS} from public.vf_tenants where slug = $1`, [slug]);
@@ -63,14 +65,14 @@ export async function createTenant(userId: string, nameInput: unknown, slugInput
   const id = `t_${randomBytes(8).toString("hex")}`;
   try {
     await query(
-      `insert into public.vf_tenants (id, slug, name, owner_user_id, is_public) values ($1,$2,$3,$4,false)`,
+      `insert into public.vf_tenants (id, slug, name, owner_user_id, is_public, plan) values ($1,$2,$3,$4,false,'free')`,
       [id, slug, name, userId]
     );
   } catch (err) {
     if ((err as { code?: string }).code === "23505") throw new InputError(`Slug "${slug}" is taken.`, 409);
     throw err;
   }
-  return { id, slug, name, owner_user_id: userId, is_public: false };
+  return { id, slug, name, owner_user_id: userId, is_public: false, plan: "free" };
 }
 
 /** Tenant the user owns, or a 404-style error (no information about other tenants). */
@@ -142,6 +144,8 @@ export interface ApiCaller {
   tenant: Tenant;
   keyId: string;
   scopes: ApiScope[];
+  /** Rate-limit headers to attach to the response. */
+  headers: Record<string, string>;
 }
 
 /** Resolve `Authorization: Bearer vf_live_...`. Returns null if absent; throws 401 if invalid. */
@@ -161,7 +165,10 @@ export async function authenticateApiKey(headers: Headers): Promise<ApiCaller | 
   if (!row) throw new InputError("API key is invalid or revoked.", 401);
   const tenant = await getTenantById(row.tenant_id);
   if (!tenant) throw new InputError("API key is invalid or revoked.", 401);
-  return { tenant, keyId: row.id, scopes: row.scopes };
+
+  const rateHeaders = await enforceRateLimit(`key:${row.id}`, planFor(tenant.plan).requestsPerMinute);
+  await incrementUsage(tenant.id, "api_calls");
+  return { tenant, keyId: row.id, scopes: row.scopes, headers: rateHeaders };
 }
 
 export function requireScope(caller: ApiCaller, scope: ApiScope): void {

@@ -2,6 +2,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { IS_BUILD_PHASE, requireEnv } from "@/lib/config";
 import { getPoolIfConfigured } from "@/lib/db";
+import { consumeRateLimit } from "@/lib/limits";
 
 function authSecret(): string {
   // During `next build` route modules are imported without runtime secrets.
@@ -38,6 +39,18 @@ export const authOptions = {
         },
       }
     : {},
+  // Sign-in / sign-up throttling, stored in the same Postgres limiter as the API.
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    customStorage: {
+      consume: async (key: string, rule: { window: number; max: number }) => {
+        const r = await consumeRateLimit(`auth:${key}`, rule.max, rule.window);
+        return { allowed: r.allowed, retryAfter: r.allowed ? null : Number(r.headers["Retry-After"] ?? rule.window) };
+      },
+    },
+  },
   plugins: [nextCookies()],
 } satisfies BetterAuthOptions;
 

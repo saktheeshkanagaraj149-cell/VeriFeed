@@ -51,10 +51,30 @@ await vf.verifyStillInLog(receipt, "acme"); // consistency: history not rewritte
 Run the example: `cd packages/sdk && VERIFEED_API_KEY=... VERIFEED_LOG=<slug> npm run example`.
 The SDK imports the core from source (Node 22 type stripping); it needs a build step before publishing.
 
+## Plans, metering and rate limits
+| Plan | Decisions / month | Over the limit | API requests / min / key |
+|---|---|---|---|
+| Starter (`free`, default) | 10,000 | refused with HTTP 402 | 120 |
+| Growth (`growth`) | 500,000 included | accepted, counted as overage | 1,200 |
+| Enterprise (`enterprise`) | unlimited | n/a | 6,000 |
+
+- **Metering**: daily counters per log (`vf_usage`: `entries`, `api_calls`). Decisions are counted inside
+  the append transaction under the log lock, so counts are exact and refused writes never enter the log.
+- **Rate limits**: fixed one-minute windows in Postgres (`vf_rate_limits`), shared by all server instances.
+  Per API key (by plan), per IP on public endpoints (60/min), per user for website demo writes (10/min),
+  5 sales leads per IP per hour, and Better Auth sign-in/sign-up throttling. Responses carry
+  `X-RateLimit-*` headers; 429s carry `Retry-After`.
+- **Usage**: `GET /api/v1/usage` (key: read), the dashboard usage panel, `vf.usage()` in the SDK.
+  The SDK retries 429s after `Retry-After` (2 retries) and exposes `err.isQuotaExceeded` for 402.
+- **Change a customer plan** (operator): `npm run plan -- list`, `npm run plan -- set <slug> growth`.
+- **Appends are O(log n)**: each log keeps its Merkle frontier in `vf_log_state`; writes no longer
+  load the whole log, and queue in-process so waiting writers do not hold DB connections.
+
 ## Known gaps (next)
-- Loads the full log per request (fine for thousands of entries, not millions) - add stored tree nodes.
+- Proof lookups and verification still load the full log (writes and listing do not) - store tree nodes next.
 - Signing key is an env var - move to a KMS/HSM.
-- No rate limiting or usage metering/billing yet.
+- No payment integration: plans are changed by the operator script; invoices are manual.
+- Client IP comes from x-forwarded-for, which is only trustworthy behind a proxy that sets it (e.g. Vercel).
 - Logs can only have one owner (no team members/roles yet).
 - Dashboard uses a browser prompt for key names (crude).
 - No independent witness co-signing yet.

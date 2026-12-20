@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/http";
 import { getLogSnapshot } from "@/lib/log-store";
 import { authenticateApiKey, getDemoTenant, requireScope } from "@/lib/tenants";
+import { enforcePublicRateLimit } from "@/lib/limits";
 
 /**
  * Statement-of-reasons style export anchored to the latest signed checkpoint.
@@ -13,6 +14,7 @@ export async function GET(request: Request) {
     // With an API key: that customer's log. Without: the public demo log.
     const caller = await authenticateApiKey(request.headers);
     if (caller) requireScope(caller, "read");
+    else await enforcePublicRateLimit(request, "export");
     const tenant = caller?.tenant ?? (await getDemoTenant());
     const snapshot = await getLogSnapshot(tenant, {
       action_type: searchParams.get("action_type"),

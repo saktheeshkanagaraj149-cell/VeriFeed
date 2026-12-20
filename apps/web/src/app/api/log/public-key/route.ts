@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSigner, logOrigin, trustedPublicKeys } from "@/lib/config";
+import { enforcePublicRateLimit } from "@/lib/limits";
 import { errorResponse } from "@/lib/http";
 
 /** The keys auditors should pin to verify receipts offline. */
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "public-key");
     const signer = getSigner();
     return NextResponse.json({
       success: true,

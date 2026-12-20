@@ -34,15 +34,34 @@ export interface VeriFeedOptions {
   /** Pin the log public keys you trust. If omitted they are fetched once from the server. */
   trustedPublicKeys?: string[];
   fetch?: typeof fetch;
+  /** Retries on HTTP 429, waiting for Retry-After. Default 2. */
+  maxRetries?: number;
+}
+
+export interface Usage {
+  plan: string;
+  period: string;
+  used: number;
+  included: number | null;
+  remaining: number | null;
+  overage: number;
 }
 
 export class VeriFeedApiError extends Error {
   constructor(
     readonly status: number,
-    message: string
+    message: string,
+    readonly retryAfterSeconds: number | null = null
   ) {
     super(`VeriFeed API ${status}: ${message}`);
     this.name = "VeriFeedApiError";
+  }
+  /** Monthly plan allowance used up (HTTP 402). */
+  get isQuotaExceeded(): boolean {
+    return this.status === 402;
+  }
+  get isRateLimited(): boolean {
+    return this.status === 429;
   }
 }
 
@@ -51,6 +70,9 @@ export class VeriFeed {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
   private pinnedKeys: string[] | undefined;
+  private readonly maxRetries: number;
+  /** Usage reported with the most recent record() call. */
+  lastUsage: Usage | null = null;
 
   constructor(options: VeriFeedOptions) {
     if (!options.apiKey?.startsWith("vf_live_")) throw new Error("apiKey must start with vf_live_");
@@ -58,29 +80,49 @@ export class VeriFeed {
     this.baseUrl = (options.baseUrl ?? "http://localhost:3000").replace(/\/+$/, "");
     this.fetchImpl = options.fetch ?? fetch;
     this.pinnedKeys = options.trustedPublicKeys;
+    this.maxRetries = options.maxRetries ?? 2;
   }
 
   private async request<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
-    const res = await this.fetchImpl(this.baseUrl + path, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(auth ? { Authorization: `Bearer ${this.apiKey}` } : {}),
-        ...(init.headers ?? {}),
-      },
-    });
-    const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
-    if (!res.ok || body.success === false) throw new VeriFeedApiError(res.status, body.error ?? res.statusText);
-    return body as T;
+    for (let attempt = 0; ; attempt++) {
+      const res = await this.fetchImpl(this.baseUrl + path, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          ...(auth ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+          ...(init.headers ?? {}),
+        },
+      });
+      const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (res.ok && body.success !== false) return body as T;
+
+      const retryAfter = Number(res.headers.get("retry-after")) || null;
+      if (res.status === 429 && attempt < this.maxRetries) {
+        await new Promise((r) => setTimeout(r, Math.min(retryAfter ?? 1, 60) * 1000));
+        continue;
+      }
+      throw new VeriFeedApiError(res.status, body.error ?? res.statusText, retryAfter);
+    }
   }
 
   /** Record one decision. Returns its signed receipt; store it next to the decision. */
   async record(input: RecordInput): Promise<Receipt> {
-    const { receipt } = await this.request<{ receipt: Receipt }>("/api/v1/entries", {
+    const { receipt, usage } = await this.request<{ receipt: Receipt; usage: Usage }>("/api/v1/entries", {
       method: "POST",
       body: JSON.stringify(input),
     });
+    this.lastUsage = usage;
     return receipt;
+  }
+
+  /** Plan, month-to-date usage and the last 30 days. */
+  async usage() {
+    return this.request<{
+      plan: { id: string; label: string; requests_per_minute: number };
+      quota: Usage;
+      api_calls_this_month: number;
+      daily: { day: string; entries: number; api_calls: number }[];
+    }>("/api/v1/usage");
   }
 
   /** Recent entries in your log. */

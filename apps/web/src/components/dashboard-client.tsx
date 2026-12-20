@@ -18,6 +18,85 @@ interface LogInfo {
   name: string;
   origin: string;
   keys: ApiKeyInfo[];
+  plan: { id: string; label: string; requests_per_minute: number };
+  quota: { period: string; used: number; included: number | null; remaining: number | null; overage: number };
+  api_calls_this_month: number;
+  daily: { day: string; entries: number; api_calls: number }[];
+}
+
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+function UsagePanel({ log }: { log: LogInfo }) {
+  const { quota, plan } = log;
+  const pct = quota.included ? Math.min(100, (quota.used / quota.included) * 100) : 0;
+  const barColor = pct >= 100 ? "var(--error)" : pct >= 80 ? "var(--accent)" : "var(--brand)";
+
+  // Last 30 UTC days, zero-filled.
+  const byDay = new Map(log.daily.map((d) => [d.day, d.entries]));
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(Date.now() - (29 - i) * 86_400_000).toISOString().slice(0, 10);
+    return { day: d, entries: byDay.get(d) ?? 0 };
+  });
+  const max = Math.max(1, ...days.map((d) => d.entries));
+
+  return (
+    <div className="ledger-box" style={{ marginTop: 16 }}>
+      <div className="ledger-row">
+        <span className="ledger-key">Plan</span>
+        <span className="ledger-val">
+          {plan.label} · {fmt(plan.requests_per_minute)} requests/min per key
+        </span>
+      </div>
+      <div className="ledger-row" style={{ display: "block" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+          <span className="ledger-key">Decisions recorded ({quota.period})</span>
+          <span className="ledger-val">
+            {fmt(quota.used)}
+            {quota.included !== null ? ` of ${fmt(quota.included)}` : " (unlimited)"}
+            {quota.overage > 0 ? ` · ${fmt(quota.overage)} overage` : ""}
+          </span>
+        </div>
+        {quota.included !== null && (
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(pct)}
+            aria-label="Monthly allowance used"
+            style={{ height: 8, borderRadius: 4, background: "var(--surface-subtle)", overflow: "hidden" }}
+          >
+            <div style={{ width: `${pct}%`, height: "100%", background: barColor }} />
+          </div>
+        )}
+        {pct >= 80 && quota.included !== null && (
+          <div className="feed-meta" style={{ marginTop: 6 }}>
+            {pct >= 100 ? "Monthly allowance used up: new decisions are refused until next month or an upgrade." : "Over 80% of this month’s allowance used."}
+          </div>
+        )}
+      </div>
+      <div className="ledger-row">
+        <span className="ledger-key">API calls this month</span>
+        <span className="ledger-val">{fmt(log.api_calls_this_month)}</span>
+      </div>
+      <div className="ledger-row" style={{ display: "block" }}>
+        <span className="ledger-key">Decisions per day, last 30 days</span>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 48, marginTop: 8 }}>
+          {days.map((d) => (
+            <div
+              key={d.day}
+              title={`${d.day}: ${fmt(d.entries)}`}
+              style={{
+                flex: 1,
+                height: `${Math.max(d.entries ? 6 : 2, (d.entries / max) * 100)}%`,
+                background: d.entries ? "var(--brand)" : "var(--border)",
+                borderRadius: 2,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<{ status: number; data: T & { error?: string } }> {
@@ -167,6 +246,8 @@ export function DashboardClient() {
                 New API key
               </button>
             </div>
+
+            <UsagePanel log={log} />
 
             <div className="ledger-box" style={{ marginTop: 16 }}>
               {log.keys.length === 0 && <div className="ledger-row">No API keys yet.</div>}

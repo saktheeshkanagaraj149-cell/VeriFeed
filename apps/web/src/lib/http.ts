@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { ConfigError } from "@/lib/config";
 import { InputError } from "@/lib/errors";
+import { RateLimitError } from "@/lib/limits";
 
 /** Map errors to safe JSON responses; internal details go to the server log only. */
 export function errorResponse(error: unknown, context: string) {
+  if (error instanceof RateLimitError) {
+    return NextResponse.json(
+      { success: false, error: error.message, code: "rate_limited" },
+      { status: 429, headers: error.headers }
+    );
+  }
   if (error instanceof InputError) {
     return NextResponse.json({ success: false, error: error.message }, { status: error.status });
   }

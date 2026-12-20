@@ -446,3 +446,47 @@ export class TransparencyLog {
     return consistencyProof(fromSize, this.leaves.slice(0, toSize));
   }
 }
+
+// ---------------------------------------------------------------------------
+// Compact range ("frontier"): O(log n) appends without loading the whole log
+// ---------------------------------------------------------------------------
+
+/** Roots of the perfect subtrees covering the log, left to right (sizes strictly decreasing powers of two). */
+export type Frontier = { size: number; hash: string }[];
+
+/** Root of the tree described by a frontier (equals merkleRoot over all leaves). */
+export function frontierRoot(frontier: Frontier): string {
+  if (frontier.length === 0) return sha256().toString("hex");
+  let r = frontier[frontier.length - 1].hash;
+  for (let i = frontier.length - 2; i >= 0; i--) r = nodeHash(frontier[i].hash, r);
+  return r;
+}
+
+export function frontierSize(frontier: Frontier): number {
+  return frontier.reduce((n, f) => n + f.size, 0);
+}
+
+/**
+ * Append one leaf. Returns the new frontier and the inclusion proof of the
+ * new (last) leaf in the new tree, identical to inclusionProof(n - 1, leaves).
+ */
+export function frontierAppend(frontier: Frontier, leaf: string): { frontier: Frontier; proof: string[] } {
+  const next: Frontier = frontier.map((f) => ({ ...f }));
+  const proof: string[] = [];
+  let node = { size: 1, hash: leaf };
+  while (next.length && next[next.length - 1].size === node.size) {
+    const left = next.pop()!;
+    proof.push(left.hash);
+    node = { size: node.size * 2, hash: nodeHash(left.hash, node.hash) };
+  }
+  for (let i = next.length - 1; i >= 0; i--) proof.push(next[i].hash);
+  next.push(node);
+  return { frontier: next, proof };
+}
+
+/** Frontier for a list of leaf hashes (used once to initialise state for an existing log). */
+export function buildFrontier(leafHashes: readonly string[]): Frontier {
+  let f: Frontier = [];
+  for (const l of leafHashes) f = frontierAppend(f, l).frontier;
+  return f;
+}

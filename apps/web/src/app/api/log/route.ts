@@ -4,9 +4,11 @@ import { getSessionUser } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
 import { appendEntry, getLogSnapshot } from "@/lib/log-store";
 import { getDemoTenant } from "@/lib/tenants";
+import { DEMO_WRITES_PER_MINUTE, enforcePublicRateLimit, enforceRateLimit } from "@/lib/limits";
 
 export async function GET(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "log");
     const { searchParams } = new URL(request.url);
     const limit = Number(searchParams.get("limit"));
     const snapshot = await getLogSnapshot(await getDemoTenant(), {
@@ -27,8 +29,9 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ success: false, error: "Unauthenticated. Please sign in first." }, { status: 401 });
     }
+    await enforceRateLimit(`user:${user.id}:demo-append`, DEMO_WRITES_PER_MINUTE);
     const body = await request.json();
-    const receipt = await appendEntry(await getDemoTenant(), body ?? {}, `user:${user.id}`);
+    const { receipt } = await appendEntry(await getDemoTenant(), body ?? {}, `user:${user.id}`);
     return NextResponse.json({
       success: true,
       persistence: "postgres",

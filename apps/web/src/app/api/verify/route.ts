@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import type { Receipt } from "@verifeed/core-api";
 import { errorResponse } from "@/lib/http";
 import { getEntryProof, verifyReceiptJson } from "@/lib/log-store";
+import { enforcePublicRateLimit } from "@/lib/limits";
 import { getDemoTenant } from "@/lib/tenants";
 
 export async function POST(request: Request) {
   try {
+    await enforcePublicRateLimit(request, "verify");
     const body = await request.json();
 
     if (typeof body?.entry_id === "string" && !body.entry && !body.receipt) {

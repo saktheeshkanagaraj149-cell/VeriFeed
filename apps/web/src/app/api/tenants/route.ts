@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { InputError } from "@/lib/errors";
 import { errorResponse } from "@/lib/http";
+import { usageReport } from "@/lib/limits";
 import { createTenant, listApiKeys, listTenantsForUser, originFor } from "@/lib/tenants";
 
 async function requireUser() {
@@ -16,7 +17,19 @@ export async function GET() {
     const user = await requireUser();
     const tenants = await listTenantsForUser(user.id);
     const logs = await Promise.all(
-      tenants.map(async (t) => ({ slug: t.slug, name: t.name, origin: originFor(t), keys: await listApiKeys(t.id) }))
+      tenants.map(async (t) => {
+        const usage = await usageReport(t.id, t.plan);
+        return {
+          slug: t.slug,
+          name: t.name,
+          origin: originFor(t),
+          keys: await listApiKeys(t.id),
+          plan: { id: usage.plan.id, label: usage.plan.label, requests_per_minute: usage.plan.requestsPerMinute },
+          quota: usage.quota,
+          api_calls_this_month: usage.api_calls_this_month,
+          daily: usage.daily,
+        };
+      })
     );
     return NextResponse.json({ success: true, logs });
   } catch (error) {

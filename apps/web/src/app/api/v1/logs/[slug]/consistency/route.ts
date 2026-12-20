@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/http";
 import { InputError } from "@/lib/errors";
 import { getConsistency } from "@/lib/log-store";
+import { enforcePublicRateLimit } from "@/lib/limits";
 import { getTenantBySlug } from "@/lib/tenants";
 
 /**
@@ -10,6 +11,7 @@ import { getTenantBySlug } from "@/lib/tenants";
  */
 export async function GET(request: Request, context: { params: Promise<{ slug: string }> }) {
   try {
+    await enforcePublicRateLimit(request, "consistency");
     const { slug } = await context.params;
     const tenant = await getTenantBySlug(slug);
     if (!tenant) throw new InputError("Log not found.", 404);

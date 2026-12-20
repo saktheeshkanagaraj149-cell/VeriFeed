@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/http";
+import { clientIp, enforceRateLimit } from "@/lib/limits";
 import { InputError, addLead } from "@/lib/log-store";
 
 function text(value: unknown, field: string, max: number, fallback = ""): string {
@@ -10,6 +11,7 @@ function text(value: unknown, field: string, max: number, fallback = ""): string
 
 export async function POST(request: Request) {
   try {
+    await enforceRateLimit(`ip:${clientIp(request.headers)}:leads`, 5, 3600);
     const body = await request.json();
     const name = text(body?.name, "name", 120);
     const email = text(body?.email, "email", 254);

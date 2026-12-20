@@ -16,8 +16,8 @@ export async function POST(request: Request) {
     const c = await caller(request);
     requireScope(c, "append");
     const body = await request.json();
-    const receipt = await appendEntry(c.tenant, body ?? {}, `key:${c.keyId}`);
-    return NextResponse.json({ success: true, log: c.tenant.slug, receipt }, { status: 201 });
+    const { receipt, usage } = await appendEntry(c.tenant, body ?? {}, `key:${c.keyId}`);
+    return NextResponse.json({ success: true, log: c.tenant.slug, receipt, usage }, { status: 201, headers: c.headers });
   } catch (error) {
     return errorResponse(error, "Recording the entry");
   }
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
       q: searchParams.get("q"),
       limit: Number.isFinite(limit) && limit > 0 ? limit : undefined,
     });
-    return NextResponse.json({ success: true, ...snapshot });
+    return NextResponse.json({ success: true, ...snapshot }, { headers: c.headers });
   } catch (error) {
     return errorResponse(error, "Listing entries");
   }

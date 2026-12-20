@@ -16,7 +16,7 @@ export function getPool(): Pool {
     const isLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString);
     globalForDb.__vfPool = new Pool({
       connectionString,
-      max: 5,
+      max: 10,
       idleTimeoutMillis: 15_000,
       connectionTimeoutMillis: 10_000,
       // Supabase presents a cert chain Node doesn't ship; set DATABASE_SSL_CA to pin it in production.
@@ -113,6 +113,34 @@ begin
     alter table public.vf_checkpoints add primary key (tenant_id, tree_size);
   end if;
 end $$;
+
+-- Compact Merkle state per log, so appends are O(log n).
+create table if not exists public.vf_log_state (
+  tenant_id       text primary key references public.vf_tenants(id),
+  tree_size       bigint not null,
+  last_commitment text not null,
+  frontier        jsonb not null,
+  updated_at      timestamptz not null default now()
+);
+
+-- Plans, metering and rate limiting.
+alter table public.vf_tenants add column if not exists plan text not null default 'free';
+update public.vf_tenants set plan = 'demo' where id = 'demo' and plan <> 'demo';
+
+create table if not exists public.vf_usage (
+  tenant_id text not null references public.vf_tenants(id),
+  day       date not null,                -- UTC day
+  metric    text not null,                -- entries | api_calls
+  count     bigint not null default 0,
+  primary key (tenant_id, day, metric)
+);
+
+create table if not exists public.vf_rate_limits (
+  bucket       text not null,
+  window_start timestamptz not null,
+  count        integer not null default 0,
+  primary key (bucket, window_start)
+);
 
 create table if not exists public.vf_sales_leads (
   id             bigserial primary key,

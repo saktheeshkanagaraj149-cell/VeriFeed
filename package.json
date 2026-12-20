@@ -10,7 +10,8 @@
     "build": "npm --prefix apps/web run build",
     "start": "npm --prefix apps/web run start",
     "typecheck": "npm --prefix apps/web run typecheck",
-    "test": "npm --prefix packages/shared test"
+    "test": "npm --prefix packages/shared test",
+    "plan": "node scripts/plan.mjs"
   },
   "dependencies": {
     "better-auth": "^1.7.30"

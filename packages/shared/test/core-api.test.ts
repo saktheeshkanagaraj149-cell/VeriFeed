@@ -153,3 +153,20 @@ test("loading a log detects a broken chain or altered entry", () => {
   const reordered = [entries[0], entries[2], entries[1], entries[3]];
   assert.throws(() => new TransparencyLog(reordered), /Chain broken/);
 });
+
+import { buildFrontier, frontierAppend, frontierRoot, frontierSize, type Frontier } from "../src/core-api.ts";
+
+test("frontier appends match the full tree: root and last-leaf proof, sizes 1..200", () => {
+  const all = leaves(200);
+  let f: Frontier = [];
+  for (let n = 1; n <= 200; n++) {
+    const { frontier, proof } = frontierAppend(f, all[n - 1]);
+    f = frontier;
+    const prefix = all.slice(0, n);
+    assert.equal(frontierSize(f), n);
+    assert.equal(frontierRoot(f), merkleRoot(prefix), `root at ${n}`);
+    assert.deepEqual(proof, inclusionProof(n - 1, prefix), `proof at ${n}`);
+  }
+  assert.deepEqual(buildFrontier(all), f);
+  assert.equal(frontierRoot([]), merkleRoot([]));
+});
