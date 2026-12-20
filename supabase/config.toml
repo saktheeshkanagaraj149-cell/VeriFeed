@@ -1,0 +1,25 @@
+# Supabase Configuration for ModReceipt
+# This file configures the Supabase CLI and project settings.
+# Never commit real credentials or database passwords in this file.
+
+[general]
+project_id = "gfiqydwedxfadaxitokx"
+default_to = "rest"
+schema_paths = ["supabase/schemas"]
+
+# Pass DATABASE_URL via environment variable when running Supabase CLI commands
+# db_url = "env(DATABASE_URL)"
+
+[plugins]
+pgvector = true
+realtime = true
+functions = true
+storage = true
+
+[api]
+anon_key = "env(NEXT_PUBLIC_SUPABASE_ANON_KEY)"
+
+[auth]
+site_url = "https://veri-feed.vercel.app"
+google_client_id = "env(GOOGLE_CLIENT_ID)"
+google_client_secret = "env(GOOGLE_CLIENT_SECRET)"

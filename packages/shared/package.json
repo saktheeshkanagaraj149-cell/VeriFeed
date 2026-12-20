@@ -1,0 +1,15 @@
+{
+  "name": "@verifeed/shared",
+  "version": "0.1.0",
+  "description": "Shared schemas and types for ModReceipt platform",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "test": "echo 'No tests yet'"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
+  }
+}
