@@ -3,12 +3,13 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
 import { appendEntry, getLogSnapshot } from "@/lib/log-store";
+import { getDemoTenant } from "@/lib/tenants";
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const limit = Number(searchParams.get("limit"));
-    const snapshot = await getLogSnapshot({
+    const snapshot = await getLogSnapshot(await getDemoTenant(), {
       action_type: searchParams.get("action_type"),
       actor_type: searchParams.get("actor_type"),
       q: searchParams.get("q"),
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Unauthenticated. Please sign in first." }, { status: 401 });
     }
     const body = await request.json();
-    const receipt = await appendEntry(body ?? {}, user.id);
+    const receipt = await appendEntry(await getDemoTenant(), body ?? {}, `user:${user.id}`);
     return NextResponse.json({
       success: true,
       persistence: "postgres",

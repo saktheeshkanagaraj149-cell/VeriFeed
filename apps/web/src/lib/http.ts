@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ConfigError } from "@/lib/config";
-import { InputError } from "@/lib/log-store";
+import { InputError } from "@/lib/errors";
 
 /** Map errors to safe JSON responses; internal details go to the server log only. */
 export function errorResponse(error: unknown, context: string) {

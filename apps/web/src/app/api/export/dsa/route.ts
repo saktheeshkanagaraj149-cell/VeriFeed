@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/http";
 import { getLogSnapshot } from "@/lib/log-store";
+import { authenticateApiKey, getDemoTenant, requireScope } from "@/lib/tenants";
 
 /**
  * Statement-of-reasons style export anchored to the latest signed checkpoint.
@@ -9,7 +10,11 @@ import { getLogSnapshot } from "@/lib/log-store";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const snapshot = await getLogSnapshot({
+    // With an API key: that customer's log. Without: the public demo log.
+    const caller = await authenticateApiKey(request.headers);
+    if (caller) requireScope(caller, "read");
+    const tenant = caller?.tenant ?? (await getDemoTenant());
+    const snapshot = await getLogSnapshot(tenant, {
       action_type: searchParams.get("action_type"),
       actor_type: searchParams.get("actor_type"),
       limit: 200,

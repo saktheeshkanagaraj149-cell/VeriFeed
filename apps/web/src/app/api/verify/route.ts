@@ -2,13 +2,15 @@ import { NextResponse } from "next/server";
 import type { Receipt } from "@verifeed/core-api";
 import { errorResponse } from "@/lib/http";
 import { getEntryProof, verifyReceiptJson } from "@/lib/log-store";
+import { getDemoTenant } from "@/lib/tenants";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
 
     if (typeof body?.entry_id === "string" && !body.entry && !body.receipt) {
-      const proof = await getEntryProof(body.entry_id.trim());
+      // Lookup by id is only for the public demo log; private logs verify via receipt JSON or the v1 API.
+      const proof = await getEntryProof(await getDemoTenant(), body.entry_id.trim());
       if (!proof) {
         return NextResponse.json({ success: false, error: `No receipt found for entry_id: ${body.entry_id}` }, { status: 404 });
       }

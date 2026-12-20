@@ -1,0 +1,12 @@
+{
+  "name": "@verifeed/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Record AI decisions in a VeriFeed log and verify their receipts",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "example": "node --experimental-transform-types --no-warnings examples/record-decision.ts"
+  },
+  "engines": { "node": ">=22" }
+}

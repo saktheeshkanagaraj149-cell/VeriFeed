@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: "/verify", label: "Verify" },
   { href: "/pricing", label: "Pricing" },
   { href: "/integrations", label: "API & DSA" },
+  { href: "/dashboard", label: "Dashboard" },
 ];
 
 export function SiteHeader() {

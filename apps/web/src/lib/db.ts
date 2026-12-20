@@ -37,9 +37,35 @@ export function getPoolIfConfigured(): Pool | undefined {
 }
 
 const SCHEMA_SQL = `
+create table if not exists public.vf_tenants (
+  id            text primary key,
+  slug          text not null unique,
+  name          text not null,
+  owner_user_id text,
+  is_public     boolean not null default false,  -- public logs can be browsed without a key
+  created_at    timestamptz not null default now()
+);
+insert into public.vf_tenants (id, slug, name, is_public)
+values ('demo', 'demo', 'Public demo log', true)
+on conflict (id) do nothing;
+
+create table if not exists public.vf_api_keys (
+  id           text primary key,
+  tenant_id    text not null references public.vf_tenants(id),
+  name         text not null,
+  prefix       text not null,                  -- first characters, for display only
+  key_hash     text not null unique,           -- sha256 of the full key; the key itself is never stored
+  scopes       text[] not null,
+  created_by   text,
+  created_at   timestamptz not null default now(),
+  last_used_at timestamptz,
+  revoked_at   timestamptz
+);
+
 create table if not exists public.vf_log_entries (
-  seq                bigint primary key,           -- 0-based Merkle leaf index
-  entry_id           text not null unique,
+  tenant_id          text not null default 'demo',
+  seq                bigint not null,              -- 0-based Merkle leaf index within the tenant's log
+  entry_id           text not null,
   timestamp_iso      text not null,
   action_type        text not null,
   actor_type         text not null,
@@ -47,20 +73,46 @@ create table if not exists public.vf_log_entries (
   model_version      text,
   subject_ref        text,
   prev_hash          text not null,
-  content_commitment text not null unique,
-  submitted_by       text,                         -- internal user id, never exposed publicly
-  created_at         timestamptz not null default now()
+  content_commitment text not null,
+  submitted_by       text,                         -- internal user id or api key id, never exposed publicly
+  created_at         timestamptz not null default now(),
+  primary key (tenant_id, seq),
+  unique (tenant_id, entry_id)
 );
 
 create table if not exists public.vf_checkpoints (
-  tree_size  bigint primary key,
+  tenant_id  text not null default 'demo',
+  tree_size  bigint not null,
   origin     text not null,
   root_hash  text not null,
   key_id     text not null,
   public_key text not null,
   signature  text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  primary key (tenant_id, tree_size)
 );
+
+-- Migrate single-log tables (pre multi-tenant) in place.
+alter table public.vf_log_entries add column if not exists tenant_id text not null default 'demo';
+alter table public.vf_checkpoints add column if not exists tenant_id text not null default 'demo';
+do $$
+begin
+  if not exists (select 1 from information_schema.key_column_usage
+                 where table_schema = 'public' and table_name = 'vf_log_entries'
+                   and constraint_name = 'vf_log_entries_pkey' and column_name = 'tenant_id') then
+    alter table public.vf_log_entries drop constraint vf_log_entries_pkey;
+    alter table public.vf_log_entries add primary key (tenant_id, seq);
+    alter table public.vf_log_entries drop constraint if exists vf_log_entries_entry_id_key;
+    alter table public.vf_log_entries drop constraint if exists vf_log_entries_content_commitment_key;
+    alter table public.vf_log_entries add constraint vf_log_entries_tenant_id_entry_id_key unique (tenant_id, entry_id);
+  end if;
+  if not exists (select 1 from information_schema.key_column_usage
+                 where table_schema = 'public' and table_name = 'vf_checkpoints'
+                   and constraint_name = 'vf_checkpoints_pkey' and column_name = 'tenant_id') then
+    alter table public.vf_checkpoints drop constraint vf_checkpoints_pkey;
+    alter table public.vf_checkpoints add primary key (tenant_id, tree_size);
+  end if;
+end $$;
 
 create table if not exists public.vf_sales_leads (
   id             bigserial primary key,

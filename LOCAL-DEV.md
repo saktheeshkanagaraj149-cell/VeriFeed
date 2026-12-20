@@ -21,19 +21,41 @@ Needs `apps/web/.env.local` (see `apps/web/.env.example`). Node 22+.
 - **Auth**: Better Auth, users stored in Postgres (`vf_user`, `vf_session`, ...).
 - All tables are prefixed `vf_`; nothing else in the shared database is touched.
 
+## Customers, logs and API keys
+- Each customer gets a **private log** (tenant) with its own Merkle tree and checkpoints;
+  origin `<VERIFEED_LOG_ORIGIN>/<slug>`. The website feed is the public **demo** log.
+- Create logs and keys at **/dashboard** (sign in first). Keys look like `vf_live_...`, are
+  shown once, stored only as SHA-256 hashes, have scopes `append` / `read`, can be revoked.
+
 ## API
-| Route | |
-|---|---|
-| `GET /api/log` | latest root, checkpoint, recent entries (no user data) |
-| `POST /api/log` | append (signed-in), returns a receipt |
-| `GET /api/log/proof/:entry_id` | receipt + live checks |
-| `POST /api/verify` | `{entry_id}` or a receipt JSON |
-| `GET /api/log/public-key` | keys to pin for offline verification |
-| `GET /api/export/dsa` | statement-of-reasons style export |
+| Route | Auth | |
+|---|---|---|
+| `POST /api/v1/entries` | key: append | record a decision, returns a receipt |
+| `GET /api/v1/entries` | key: read | list your log |
+| `GET /api/v1/entries/:id` | key: read | fresh receipt + live checks |
+| `GET /api/v1/logs/:slug/checkpoint` | public | latest signed checkpoint |
+| `GET /api/v1/logs/:slug/consistency?from=N` | public | proof the log only grew since size N |
+| `POST /api/verify` | public | verify any receipt JSON (log found by its origin) |
+| `GET /api/log/public-key` | public | keys to pin for offline verification |
+| `GET/POST /api/log`, `GET /api/log/proof/:id` | public / login | demo log used by the website |
+| `GET /api/export/dsa` | optional key | statement-of-reasons export (your log with a key, else demo) |
+| `/api/tenants...` | login | dashboard: logs and keys |
+
+## SDK (`packages/sdk`)
+```ts
+const vf = new VeriFeed({ apiKey: process.env.VERIFEED_API_KEY!, baseUrl: "http://localhost:3000" });
+const receipt = await vf.record({ action_type: "AIDecision", model_version: "credit-v3", policy_reason: "DTI > 45%" });
+await vf.verifyOffline(receipt);           // commitment + inclusion + trusted signature, locally
+await vf.verifyStillInLog(receipt, "acme"); // consistency: history not rewritten
+```
+Run the example: `cd packages/sdk && VERIFEED_API_KEY=... VERIFEED_LOG=<slug> npm run example`.
+The SDK imports the core from source (Node 22 type stripping); it needs a build step before publishing.
 
 ## Known gaps (next)
 - Loads the full log per request (fine for thousands of entries, not millions) - add stored tree nodes.
 - Signing key is an env var - move to a KMS/HSM.
-- No API keys / SDK yet (session cookie only); no multi-tenant logs.
+- No rate limiting or usage metering/billing yet.
+- Logs can only have one owner (no team members/roles yet).
+- Dashboard uses a browser prompt for key names (crude).
 - No independent witness co-signing yet.
 - `services/core-api` (Rust) still has the OLD algorithm and no `main`; the TypeScript package is the source of truth.

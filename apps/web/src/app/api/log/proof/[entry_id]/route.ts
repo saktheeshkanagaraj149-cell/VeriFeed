@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/http";
 import { getEntryProof } from "@/lib/log-store";
+import { getDemoTenant } from "@/lib/tenants";
 
 export async function GET(_request: Request, context: { params: Promise<{ entry_id: string }> }) {
   try {
     const { entry_id } = await context.params;
-    const proof = await getEntryProof(entry_id);
+    const proof = await getEntryProof(await getDemoTenant(), entry_id);
     if (!proof) {
       return NextResponse.json({ success: false, error: `No receipt found for entry_id: ${entry_id}` }, { status: 404 });
     }
