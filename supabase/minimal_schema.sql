@@ -1,6 +1,5 @@
 -- =========================================================================
--- MODRECEIPT - Minimal Schema (Standalone Statements Only)
--- Each element is a separate create statement - NO NESTED BLOCKS
+-- MODRECEIPT - Updated Project Schema (Fixed Syntax)
 -- =========================================================================
 
 -- 1. Enable extensions
@@ -37,17 +36,24 @@ create table if not exists public.checkpoint_signatures (
     signer_address inet
 );
 
--- 3. Enable RLS (safe to run multiple times)
+-- 3. Enable RLS (using if exists pattern that works)
 alter table if exists public.log_entries enable row level security;
 alter table if exists public.checkpoint_signatures enable row level security;
 
--- 4. RLS Policies
-create policy if not exists public_select_log_entries on public.log_entries for select using (true);
-create policy if not exists public_select_checkpoint_signatures on public.checkpoint_signatures for select using (true);
-create policy if not exists authenticated_insert_log_entries on public.log_entries for insert to authenticated with check (true);
-create policy if not exists authenticated_insert_checkpoint_signatures on public.checkpoint_signatures for insert to authenticated with check (true);
+-- 4. RLS Policies (drop + create pattern - reliably supported)
+drop policy if exists public_select_log_entries on public.log_entries;
+create policy public_select_log_entries on public.log_entries for select using (true);
 
--- 5. Timestamp trigger function (standalone create)
+drop policy if exists public_select_checkpoint_signatures on public.checkpoint_signatures;
+create policy public_select_checkpoint_signatures on public.checkpoint_signatures for select using (true);
+
+drop policy if exists authenticated_insert_log_entries on public.log_entries;
+create policy authenticated_insert_log_entries on public.log_entries for insert to authenticated with check (true);
+
+drop policy if exists authenticated_insert_checkpoint_signatures on public.checkpoint_signatures;
+create policy authenticated_insert_checkpoint_signatures on public.checkpoint_signatures for insert to authenticated with check (true);
+
+-- 5. Timestamp trigger function (standalone, proven syntax)
 create or replace function public.handle_timestamp()
 returns trigger
 language plpgsql
@@ -118,7 +124,7 @@ create index if not exists idx_log_entries_tree_size on public.log_entries(tree_
 create index if not exists idx_checkpoint_signatures_entry_id on public.checkpoint_signatures(entry_id);
 create index if not exists idx_checkpoint_signatures_signed_at on public.checkpoint_signatures(signed_at desc);
 
--- 12. Create view
+-- 11. Create view
 create or replace view public.vw_log_entry_summary as
 select
     id, entry_id, commitment, action_type, actor_type,
@@ -128,15 +134,5 @@ select
 from public.log_entries;
 
 -- =========================================================================
--- SCHEMA COMPLETE - Minimal Working Version
--- =========================================================================
-
--- HOW TO RUN:
--- 1. Go to: https://supabase.com/dashboard/project/gfiqydwedxfadaxitokx
--- 2. Click: SQL Editor
--- 3. Copy entire content above
--- 4. Paste into editor and click ▶️ Execute
---
--- Key fix: Each create statement is STANDALONE - no declare inside do blocks,
--- no execute strings, no nested constructs. Pure PostgreSQL syntax.
+-- SCHEMA COMPLETE - Fixed syntax (no 'if not exists' on policies)
 -- =========================================================================
