@@ -11,11 +11,11 @@ const PLANS = [
     cadence: "forever",
     badge: "Self-serve",
     description:
-      "For indie developers, hackathons, and open communities testing verifiable moderation.",
+      "For developers and teams evaluating verifiable decision receipts.",
     features: [
-      "Up to 10,000 signed ModReceipts / month",
+      "10,000 decisions / month",
       "Google OAuth + email authentication",
-      "Public Truth Feed & /verify proof lookup",
+      "Private log, API keys and TypeScript SDK",
       "SHA-256 Merkle log + Ed25519 checkpoints",
     ],
     cta: "Start free",
@@ -31,10 +31,10 @@ const PLANS = [
     description:
       "For AI-native apps, UGC platforms, and marketplaces needing persistent compliance trails.",
     features: [
-      "Up to 500,000 signed ModReceipts / month",
+      "500,000 decisions / month, overage metered",
       "Persistent PostgreSQL Merkle ledger",
       "Inclusion proof API + EU DSA JSON export",
-      "Hive, Sightengine & OpenAI webhook patterns",
+      "Usage dashboard and auditor endpoints",
     ],
     cta: "Request growth pilot",
     href: "#pilot-form",
@@ -49,9 +49,9 @@ const PLANS = [
     description:
       "For regulated platforms requiring KMS keys, multi-tenant isolation, and witness cosigning.",
     features: [
-      "Unlimited ModReceipts & dedicated Merkle tenants",
+      "Unlimited decisions and dedicated logs",
       "KMS-backed Ed25519 signing keys (post-quantum on roadmap)",
-      "Independent C2SP witness cosigning",
+      "Independent witness co-signing (roadmap)",
       "Statement-of-reasons audit exports & 99.95% SLA",
     ],
     cta: "Contact sales",
@@ -267,7 +267,7 @@ export function PricingSalesClient() {
 
           <div className="form-group" style={{ marginTop: 24 }}>
             <label htmlFor="roi-slider" className="form-label">
-              Monthly moderation &amp; AI safety events:{" "}
+              Automated decisions per month:{" "}
               <strong>{eventsPerMonth.toLocaleString()}</strong>
             </label>
             <input
@@ -316,7 +316,7 @@ export function PricingSalesClient() {
             Request a pilot workspace
           </h2>
           <p style={{ color: "var(--muted)", fontSize: "0.875rem", margin: "0 0 16px" }}>
-            Share your team details and expected moderation volume to set up a
+            Share your team details and expected decision volume to set up a
             dedicated Merkle log.
           </p>
 
@@ -397,7 +397,7 @@ export function PricingSalesClient() {
 
             <div className="form-group">
               <label htmlFor="lead-volume" className="form-label">
-                Monthly moderation volume
+                Monthly decision volume
               </label>
               <select
                 id="lead-volume"
@@ -414,7 +414,7 @@ export function PricingSalesClient() {
 
             <div className="form-group">
               <label htmlFor="lead-usecase" className="form-label">
-                Compliance or moderation use case{" "}
+                Decision flow or compliance need{" "}
                 <span className="form-hint">(optional)</span>
               </label>
               <textarea

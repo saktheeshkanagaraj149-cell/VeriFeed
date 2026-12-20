@@ -62,7 +62,7 @@ export function VerifyReceiptClient() {
       if (!res.ok) {
         throw new Error(
           data.error ||
-            "We couldn't find a receipt with that ID. Double-check the UUID from the Truth Feed."
+            "We couldn't find a receipt with that ID. Double-check the entry ID from the live log."
         );
       }
       setResult(data);
@@ -91,7 +91,7 @@ export function VerifyReceiptClient() {
     }
 
     if (!rawJson.trim()) {
-      setError("Paste a ModReceipt JSON bundle first.");
+      setError("Paste a receipt JSON first.");
       return;
     }
 
@@ -163,7 +163,7 @@ export function VerifyReceiptClient() {
           {mode === "id" ? (
             <div className="form-group">
               <label htmlFor="verify-entry-id" className="form-label">
-                ModReceipt entry ID
+                Entry ID
               </label>
               <input
                 id="verify-entry-id"
@@ -178,7 +178,7 @@ export function VerifyReceiptClient() {
           ) : (
             <div className="form-group">
               <label htmlFor="verify-json" className="form-label">
-                ModReceipt JSON bundle
+                Receipt JSON
               </label>
               <textarea
                 id="verify-json"
@@ -204,7 +204,7 @@ export function VerifyReceiptClient() {
 
         <div style={{ marginTop: 16 }}>
           <Link href="/log" className="text-link">
-            Browse the Truth Feed for an entry ID →
+            Browse the live log for an entry ID →
           </Link>
         </div>
       </section>

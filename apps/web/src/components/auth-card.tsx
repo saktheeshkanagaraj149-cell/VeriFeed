@@ -62,7 +62,7 @@ export function AuthCard({
           setLoading(false);
           return;
         }
-        setSuccess("Account created. Opening the Truth Feed...");
+        setSuccess("Account created. Opening your dashboard...");
       } else {
         const res = await authClient.signIn.email({
           email: trimmedEmail,
@@ -77,9 +77,9 @@ export function AuthCard({
           setLoading(false);
           return;
         }
-        setSuccess("Signed in. Opening the Truth Feed...");
+        setSuccess("Signed in. Opening your dashboard...");
       }
-      router.push("/log");
+      router.push("/dashboard");
       router.refresh();
     } catch (err) {
       setError(
@@ -112,8 +112,8 @@ export function AuthCard({
       </h1>
       <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.875rem" }}>
         {isSignUp
-          ? "Start signing and exporting moderation receipts."
-          : "Sign in to record decisions in the Truth Feed."}
+          ? "Create a log, get an API key, and record your first verifiable decision."
+          : "Sign in to manage your logs, API keys and usage."}
       </p>
 
       <div className="segmented" role="tablist">

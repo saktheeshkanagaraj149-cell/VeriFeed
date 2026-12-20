@@ -115,7 +115,7 @@ export function TruthFeedExplorer() {
       <div className="grid-2" style={{ alignItems: "start", marginBottom: 32 }}>
         <section className="surface">
           <h2 style={{ fontSize: "1.25rem", marginBottom: 8 }}>
-            Record a moderation receipt
+            Record a sample decision
           </h2>
           <p
             style={{
@@ -260,7 +260,7 @@ export function TruthFeedExplorer() {
             <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: "0.875rem" }}>
               {hasFilters
                 ? "Try clearing your search or switching action filters."
-                : "Sign in above and record the first moderation receipt to initialize leaf #0."}
+                : "Sign in above and record the first decision to start the log at leaf #0."}
             </p>
             {hasFilters && (
               <button

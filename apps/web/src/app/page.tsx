@@ -1,180 +1,241 @@
 import Link from "next/link";
+import { CodeTabs } from "@/components/marketing/code-tabs";
+import { HeroReceipt } from "@/components/marketing/hero-receipt";
+import { HowItWorks } from "@/components/marketing/how-it-works";
+import {
+  IconArrowRight,
+  IconBank,
+  IconBot,
+  IconCheck,
+  IconGavel,
+  IconLandmark,
+  IconPencil,
+  IconStore,
+  IconUmbrella,
+  IconUserCheck,
+} from "@/components/marketing/icons";
+import { LiveLogProvider } from "@/components/marketing/live-log";
+import { LiveCount, LiveStats } from "@/components/marketing/live-stats";
+import { Playground } from "@/components/marketing/playground";
+import { Reveal } from "@/components/marketing/reveal";
 
-const SAMPLE_RECEIPT = [
-  { key: "entry_id", value: "9d4c2a18-7b30-4f8b-9c2a-81e4f0a3c190" },
-  {
-    key: "reviewer",
-    value: "Dr. Venkatasubramanian Krishnamurthy-Subramanian",
-  },
-  { key: "action_type", value: "AIModeration · verifeed-guard-v2.4" },
-  { key: "recorded_at", value: "2026-12-15T14:22:08Z" },
-  {
-    key: "merkle_root",
-    value: "8f3c1e7b09d4a26c5e1b8a440f92d3e71b2a09c44d8f20e17a33b6c9d104e21a",
-  },
-  { key: "checkpoint_sig", value: "Ed25519 verified against pinned log key" },
+const PROBLEMS = [
+  { icon: IconBot, title: "Decisions are automated", text: "Credit, hiring, insurance, moderation and AI agents now act with no human in the loop." },
+  { icon: IconGavel, title: "Then they get challenged", text: "Regulators, auditors, customers and courts ask what the system did, when, and why." },
+  { icon: IconPencil, title: "Logs are editable", text: "Application logs and database rows can be changed by anyone with access, so they prove little." },
 ];
 
-const MILESTONES = [
-  {
-    phase: "Phase 1",
-    status: "Live",
-    active: true,
-    title: "Truth Feed, Google OAuth & Email Auth",
-    notes:
-      "Better Auth session handling, warm-minimal ledger UI, and automated Vercel builds from apps/web.",
-  },
-  {
-    phase: "Phase 2",
-    status: "Live",
-    active: true,
-    title: "Deterministic Checkpoints & Feed Filtering",
-    notes:
-      "SHA-256 content commitments, Ed25519 checkpoint signing, and live filtering by action, actor, or keyword.",
-  },
-  {
-    phase: "Phase 3",
-    status: "Live",
-    active: true,
-    title: "Public Inclusion Proof Verifier",
-    notes:
-      "Anyone can audit an entry UUID or exported ModReceipt JSON bundle on /verify without logging in.",
-  },
-  {
-    phase: "Phase 4",
-    status: "Live",
-    active: true,
-    title: "EU DSA Exports & Pilot Onboarding",
-    notes:
-      "Statement-of-reasons JSON exports (DSA Art. 17) on /api/export/dsa and pilot sizing on /pricing.",
-  },
-  {
-    phase: "Phase 5",
-    status: "Next",
-    active: false,
-    title: "HSM Key Management & Witness Cosigning",
-    notes:
-      "KMS-held signing keys, independent witness co-signing, and post-quantum signatures (roadmap).",
-  },
+const USE_CASES = [
+  { icon: IconBank, title: "Lending and fintech", text: "Credit decisions, fraud flags and account freezes that customers dispute.", accent: true },
+  { icon: IconUmbrella, title: "Insurance", text: "Claims triage and pricing decisions that must survive an audit." },
+  { icon: IconUserCheck, title: "HR tech", text: "Candidate screening and ranking, with the model version on record." },
+  { icon: IconBot, title: "AI agent platforms", text: "Refunds, messages and account changes made on a user's behalf." },
+  { icon: IconStore, title: "Marketplaces", text: "Takedowns, suspensions and seller disputes with a record nobody can rewrite." },
+  { icon: IconLandmark, title: "Public sector", text: "Eligibility and benefit decisions that citizens can check." },
+];
+
+const PLANS = [
+  { name: "Starter", price: "Free", sub: "10,000 decisions / month", features: ["Private log and API keys", "TypeScript SDK", "Public verify page"], cta: "Start free", href: "/auth/sign-up" },
+  { name: "Growth", price: "$299/mo", sub: "500,000 decisions / month, overage metered", features: ["Everything in Starter", "Usage dashboard and auditor endpoints", "Priority support"], cta: "Request a pilot", href: "/pricing#pilot-form", featured: true },
+  { name: "Enterprise", price: "Custom", sub: "Unlimited decisions", features: ["Dedicated signing keys in KMS/HSM", "Witness co-signing (roadmap)", "SLA and security review"], cta: "Talk to us", href: "/pricing#pilot-form" },
 ];
 
 export default function HomePage() {
   return (
-    <main className="page-shell">
-      <section className="hero">
-        <div>
-          <div className="hero-eyebrow">
-            <span className="hero-eyebrow-dot" aria-hidden="true" />
-            <span>ModReceipt Transparency Ledger</span>
-          </div>
-
-          <h1>Every moderation call leaves a receipt anyone can verify.</h1>
-
-          <p className="hero-lead">
-            VeriFeed records AI safety flags, human takedowns, and fact-check
-            corrections into an append-only SHA-256 Merkle log signed with
-            Ed25519 checkpoints.
-          </p>
-
-          <div className="hero-actions">
-            <Link href="/log" className="btn btn-primary">
-              Record a decision
-            </Link>
-            <Link href="/verify" className="text-link">
-              Verify an existing receipt →
-            </Link>
-          </div>
-        </div>
-
-        <aside className="hero-breakout" aria-label="Sample signed ModReceipt">
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 12,
-              marginBottom: 16,
-            }}
-          >
-            <strong style={{ fontSize: "1rem" }}>Signed Receipt Specimen</strong>
-            <span className="pill pill-brand">Tree #42 · Verified</span>
-          </div>
-
-          <div className="ledger-box">
-            {SAMPLE_RECEIPT.map((row) => (
-              <div key={row.key} className="ledger-row">
-                <span className="ledger-key">{row.key}</span>
-                <span className="ledger-val">{row.value}</span>
-              </div>
-            ))}
-          </div>
-        </aside>
-      </section>
-
-      <section className="section">
-        <div className="section-head">
-          <h2>Who uses the ledger</h2>
-          <p>
-            One tamper-evident audit trail shared across operators, appellants,
-            and compliance teams.
-          </p>
-        </div>
-
-        <div className="rule-columns">
-          <div className="rule-col">
-            <h3>Moderators &amp; Creators</h3>
-            <p>
-              Sign in with Google or email, record a decision in under two
-              minutes, and attach a permanent proof link to user notices.
-            </p>
-          </div>
-          <div className="rule-col">
-            <h3>Auditors &amp; Regulators</h3>
-            <p>
-              Recompute SHA-256 leaf commitments, inspect Merkle sibling paths
-              on /verify, or pull EU DSA Art. 17 JSON bundles directly.
-            </p>
-          </div>
-          <div className="rule-col">
-            <h3>Trust &amp; Safety Leads</h3>
-            <p>
-              Pair Hive, Sightengine, or internal classifiers with immutable
-              receipts and estimate build-vs-buy savings on /pricing.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section id="roadmap" className="section">
-        <div className="section-head">
-          <h2>Platform milestones</h2>
-          <p>
-            Core cryptographic logging and EU DSA exports are live; hardware
-            post-quantum witness cosigning follows in Phase 5.
-          </p>
-        </div>
-
-        <div className="ledger-timeline">
-          {MILESTONES.map((item) => (
-            <article key={item.phase} className="ledger-timeline-item">
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <strong>{item.phase}</strong>
-                <span className={`pill ${item.active ? "pill-brand" : ""}`}>
-                  {item.status}
+    <LiveLogProvider>
+      <main className="mk-page">
+        {/* ---------------------------------------------------------- hero */}
+        <section className="mk-hero">
+          <div className="mk-container mk-hero-grid">
+            <div>
+              <div className="mk-live-pill">
+                <span className="mk-live-dot" aria-hidden="true" />
+                <span>
+                  Live: <LiveCount /> decisions in the public log
                 </span>
               </div>
-              <div>
-                <h3 style={{ fontSize: "1.125rem", marginBottom: 4 }}>
-                  {item.title}
-                </h3>
-                <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.875rem" }}>
-                  {item.notes}
-                </p>
+              <h1>
+                Prove what your AI <em>decided.</em>
+              </h1>
+              <p className="mk-hero-lead">
+                VeriFeed turns every automated decision into a tamper-proof receipt. One API call, and anyone can verify it
+                was never edited, backdated or deleted, without trusting you or us.
+              </p>
+              <div className="mk-hero-actions">
+                <Link href="/auth/sign-up" className="btn mk-btn-light">
+                  Start free <IconArrowRight size={16} />
+                </Link>
+                <a href="#playground" className="btn mk-btn-outline-light">
+                  Try to break a receipt
+                </a>
               </div>
-            </article>
-          ))}
+              <div className="mk-hero-proof">
+                <span><IconCheck size={16} /> RFC 9162 Merkle log</span>
+                <span><IconCheck size={16} /> Ed25519 signed checkpoints</span>
+                <span><IconCheck size={16} /> Verifiable offline</span>
+              </div>
+            </div>
+            <HeroReceipt />
+          </div>
+        </section>
+
+        {/* --------------------------------------------------------- stats */}
+        <div className="mk-stats">
+          <div className="mk-container">
+            <LiveStats />
+          </div>
         </div>
-      </section>
-    </main>
+
+        {/* ------------------------------------------------------- problem */}
+        <section className="mk-section">
+          <div className="mk-container">
+            <Reveal>
+              <div className="mk-head">
+                <span className="mk-kicker">The problem</span>
+                <h2>Today&apos;s decision records can&apos;t be trusted</h2>
+                <p>When a decision matters most, its record is the weakest link.</p>
+              </div>
+            </Reveal>
+            <div className="mk-cards">
+              {PROBLEMS.map((p, i) => (
+                <Reveal key={p.title} delay={i * 90}>
+                  <article className="mk-card">
+                    <span className="mk-icon"><p.icon /></span>
+                    <h3>{p.title}</h3>
+                    <p>{p.text}</p>
+                  </article>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* -------------------------------------------------- how it works */}
+        <section className="mk-section mk-section-tint" id="how-it-works">
+          <div className="mk-container">
+            <Reveal>
+              <div className="mk-head">
+                <span className="mk-kicker">How it works</span>
+                <h2>Built on the standard that secures the web</h2>
+                <p>No new cryptography: the same Merkle log design that keeps web certificates honest, applied to decisions.</p>
+              </div>
+            </Reveal>
+            <Reveal>
+              <HowItWorks />
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------- playground */}
+        <section className="mk-section" id="playground">
+          <div className="mk-container">
+            <Reveal>
+              <div className="mk-head">
+                <span className="mk-kicker">Try it</span>
+                <h2>Try to break a real receipt</h2>
+                <p>This is the newest decision in the public demo log. Tamper with it and watch which check catches you.</p>
+              </div>
+            </Reveal>
+            <Reveal>
+              <Playground />
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ----------------------------------------------------- use cases */}
+        <section className="mk-section mk-section-tint">
+          <div className="mk-container">
+            <Reveal>
+              <div className="mk-head">
+                <span className="mk-kicker">Who it&apos;s for</span>
+                <h2>For decisions that get challenged</h2>
+                <p>Anywhere an automated decision can be disputed by a customer, an auditor or a regulator.</p>
+              </div>
+            </Reveal>
+            <div className="mk-cards">
+              {USE_CASES.map((u, i) => (
+                <Reveal key={u.title} delay={(i % 3) * 90}>
+                  <article className="mk-card">
+                    <span className={`mk-icon ${u.accent ? "mk-icon-accent" : ""}`}><u.icon /></span>
+                    <h3>{u.title}</h3>
+                    <p>{u.text}</p>
+                  </article>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------- developers */}
+        <section className="mk-section">
+          <div className="mk-container mk-steps" style={{ alignItems: "center" }}>
+            <Reveal>
+              <div className="mk-head" style={{ marginBottom: 0 }}>
+                <span className="mk-kicker">For developers</span>
+                <h2>One call where the decision becomes final</h2>
+                <p>Record the decision, store the receipt next to it, and you are done. Retries are safe with your own entry id, and the SDK backs off on rate limits.</p>
+                <div className="mk-hero-actions" style={{ marginTop: 24 }}>
+                  <Link href="/integrations" className="btn btn-primary">Read the docs</Link>
+                  <Link href="/dashboard" className="text-link">Get an API key →</Link>
+                </div>
+              </div>
+            </Reveal>
+            <Reveal delay={120}>
+              <CodeTabs />
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------- pricing */}
+        <section className="mk-section mk-section-tint">
+          <div className="mk-container">
+            <Reveal>
+              <div className="mk-head">
+                <span className="mk-kicker">Pricing</span>
+                <h2>Pay for the decisions you record</h2>
+                <p>Start free. Design partners pilot Growth at no cost for six weeks.</p>
+              </div>
+            </Reveal>
+            <div className="mk-price-grid">
+              {PLANS.map((p, i) => (
+                <Reveal key={p.name} delay={i * 90}>
+                  <article className={`mk-price ${p.featured ? "mk-price-featured" : ""}`}>
+                    <h3>{p.name}</h3>
+                    <div className="mk-price-amount">{p.price}</div>
+                    <div className="mk-price-sub">{p.sub}</div>
+                    <ul>
+                      {p.features.map((f) => (
+                        <li key={f}><IconCheck size={16} /> {f}</li>
+                      ))}
+                    </ul>
+                    <Link href={p.href} className={`btn btn-full ${p.featured ? "mk-btn-light" : "btn-primary"}`}>
+                      {p.cta}
+                    </Link>
+                  </article>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ----------------------------------------------------------- cta */}
+        <section className="mk-section">
+          <div className="mk-container">
+            <Reveal>
+              <div className="mk-cta">
+                <div>
+                  <h2>Run a six-week pilot</h2>
+                  <p>Wrap one real decision flow, verify receipts with your auditors, then decide. Free on the Growth plan.</p>
+                </div>
+                <div className="mk-hero-actions">
+                  <Link href="/pricing#pilot-form" className="btn mk-btn-light">Request a pilot</Link>
+                  <Link href="/log" className="btn mk-btn-outline-light">See the live log</Link>
+                </div>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      </main>
+    </LiveLogProvider>
   );
 }

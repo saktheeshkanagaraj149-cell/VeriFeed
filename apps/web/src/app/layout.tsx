@@ -1,5 +1,7 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import "./marketing.css";
+import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -17,9 +19,9 @@ const inter = Inter({
 });
 
 export const metadata = {
-  title: "VeriFeed — ModReceipt Platform",
+  title: "VeriFeed: tamper-proof receipts for AI decisions",
   description:
-    "Signed moderation and AI safety receipts backed by an append-only SHA-256 Merkle log and Ed25519 checkpoints.",
+    "VeriFeed turns every automated decision into a receipt anyone can verify: an RFC 9162 Merkle log with Ed25519 signed checkpoints.",
 };
 
 export default function RootLayout({
@@ -32,14 +34,7 @@ export default function RootLayout({
       <body>
         <SiteHeader />
         {children}
-        <footer className="site-footer">
-          <div className="footer-inner">
-            <span>VeriFeed · ModReceipt Platform</span>
-            <span>
-              RFC 9162 Merkle Log · Ed25519 Signed Checkpoints
-            </span>
-          </div>
-        </footer>
+        <SiteFooter />
       </body>
     </html>
   );

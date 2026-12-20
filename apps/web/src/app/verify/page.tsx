@@ -7,7 +7,7 @@ export default function VerifyPage() {
       <div className="section-head">
         <h1>Verify a receipt</h1>
         <p>
-          Check any ModReceipt&apos;s SHA-256 content commitment, Merkle
+          Check any receipt&apos;s SHA-256 content commitment, Merkle
           inclusion path, and Ed25519 checkpoint signature—no account required.
         </p>
       </div>

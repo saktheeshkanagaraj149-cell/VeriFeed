@@ -6,11 +6,11 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview" },
-  { href: "/log", label: "Truth Feed" },
+  { href: "/", label: "Product" },
+  { href: "/log", label: "Live log" },
   { href: "/verify", label: "Verify" },
+  { href: "/integrations", label: "Developers" },
   { href: "/pricing", label: "Pricing" },
-  { href: "/integrations", label: "API & DSA" },
   { href: "/dashboard", label: "Dashboard" },
 ];
 
@@ -63,7 +63,7 @@ export function SiteHeader() {
           ) : session?.user ? (
             <>
               <Link
-                href="/log"
+                href="/dashboard"
                 className="pill pill-brand"
                 title={session.user.email || session.user.name || undefined}
               >
@@ -86,7 +86,7 @@ export function SiteHeader() {
                 Sign in
               </Link>
               <Link href="/auth/sign-up" className="btn btn-primary">
-                Create account
+                Start free
               </Link>
             </>
           )}

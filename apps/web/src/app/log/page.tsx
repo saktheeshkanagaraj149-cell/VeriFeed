@@ -15,10 +15,9 @@ export default function LogPage() {
         }}
       >
         <div className="section-head" style={{ marginBottom: 0 }}>
-          <h1>Truth Feed</h1>
+          <h1>Live demo log</h1>
           <p>
-            Record signed moderation receipts and inspect the live SHA-256
-            Merkle ledger.
+            Record a sample decision and inspect the public log: every entry is hashed, logged and signed.
           </p>
         </div>
 
