@@ -22,6 +22,9 @@
   --error-soft: #fbedeb;
 
   /* Typography */
+  /* Font families are loaded at runtime via <link> in layout.tsx. */
+  --font-body: "Inter";
+  --font-heading: "Plus Jakarta Sans";
   --font-sans: var(--font-body), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: var(--font-heading), var(--font-body), -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
